@@ -1,7 +1,19 @@
-// --- Web Audio Synthesizer (Zero External Files) ---
+// ---------- Helpers ----------
+function esc(s) {
+  return String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;').replace(/'/g, '&#39;');
+}
+function shuffle(arr) {
+  const a = [...arr];
+  for (let i = a.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1));
+    [a[i], a[j]] = [a[j], a[i]];
+  }
+  return a;
+}
+
+// ---------- Web Audio (no external files) ----------
 let soundOn = true;
 let audioCtx = null;
-
 function playTone(type) {
   if (!soundOn) return;
   try {
@@ -17,51 +29,36 @@ function playTone(type) {
       osc.frequency.exponentialRampToValueAtTime(783.99, now + 0.14);
       gain.gain.setValueAtTime(0.12, now);
       gain.gain.exponentialRampToValueAtTime(0.001, now + 0.22);
-      osc.start(now);
-      osc.stop(now + 0.22);
+      osc.start(now); osc.stop(now + 0.22);
     } else {
       osc.type = 'triangle';
       osc.frequency.setValueAtTime(220, now);
       osc.frequency.exponentialRampToValueAtTime(160, now + 0.15);
       gain.gain.setValueAtTime(0.1, now);
       gain.gain.exponentialRampToValueAtTime(0.001, now + 0.18);
-      osc.start(now);
-      osc.stop(now + 0.18);
+      osc.start(now); osc.stop(now + 0.18);
     }
   } catch (e) {}
 }
-
 function toggleSound() {
   soundOn = !soundOn;
   document.getElementById('sound-btn').textContent = soundOn ? '🔊' : '🔇';
 }
 
-// --- Core Levels ---
+// ---------- Levels ----------
 const BUILTIN_LEVELS = [
   {
     id: 0,
+    type: 'predict',
     short: "1. Fractions",
-    topic: "Math • Fractions",
+    topic: "Math • Fractions (Predict → Test → Revise)",
     misconception: "Adding denominators directly across different-sized pieces",
-    prompt: 'A student tried to solve <span class="font-mono text-white font-semibold">1/3 + 1/4</span>. <span class="text-emerald-400">Click the first step where their reasoning breaks.</span>',
-    steps: [
-      { label: "Step 1", text: "Problem: 1/3 + 1/4", hint: "Step 1 just states the problem. Look at what the student does next." },
-      { label: "Step 2", text: "Add tops and bottoms: (1 + 1) / (3 + 4)", correct: true },
-      { label: "Step 3", text: "Final Answer: 2/7", hint: "2/7 is wrong, but the logical mistake happened one step earlier." }
-    ],
-    sandboxType: "fractions",
-    explainQuestion: "Explain to the student why adding denominators directly fails:",
-    sampleExplanation: "Adding denominators shrinks the pieces because thirds and fourths are different sizes; you need a common denominator like 12ths, since 2/7 is even smaller than 1/3.",
+    explainQuestion: "Now explain to the student why adding the denominators fails:",
+    sampleExplanation: "Thirds and fourths are different-sized pieces, so you need a common denominator like 12ths. Adding denominators gives 2/7, which is even smaller than 1/3 alone.",
     rubric: [
-      { name: "Piece Size", words: ["size", "different", "equal", "same", "piece", "unit"], socratic: "Think about the size of a third versus a fourth—are they equal pieces?" },
-      { name: "Mechanism", words: ["common", "denominator", "12", "twelfth", "convert", "match"], socratic: "What do you need to do to the denominators before you can add them?" },
-      { name: "Reality Check", words: ["small", "less", "shrink", "2/7", "7/12", "wrong", "larger", "more"], socratic: "Compare 2/7 to 1/3 alone—why is 2/7 an impossible sum?" }
-    ],
-    transferPrompt: 'Another student writes: <span class="font-mono text-white">1/2 + 1/5 = 2/7</span>. Which explanation best exposes the same flaw?',
-    transferOptions: [
-      { text: "A. They forgot to multiply the numerators together.", correct: false },
-      { text: "B. 2/7 is smaller than 1/2 alone because halves and fifths are different-sized pieces and need a common denominator.", correct: true },
-      { text: "C. You can only add fractions when the numerators are different.", correct: false }
+      { name: "Piece Size", words: ["size", "different", "equal", "same", "piece", "unit"], socratic: "Think about the size of a third versus a fourth. Are they equal pieces?" },
+      { name: "Mechanism", words: ["common", "denominator", "12", "twelfth", "convert", "match"], socratic: "What do you need to do to the denominators before you can add?" },
+      { name: "Reality Check", words: ["small", "less", "shrink", "2/7", "7/12", "wrong", "larger", "more"], socratic: "Compare 2/7 to 1/3 alone. Why is 2/7 an impossible sum?" }
     ]
   },
   {
@@ -99,7 +96,7 @@ const BUILTIN_LEVELS = [
     steps: [
       { label: "Line 1", text: "let sum = 0;", hint: "Initializing sum to 0 is completely fine." },
       { label: "Line 2", text: "for (let i = 1; i < nums.length; i++)", correct: true },
-      { label: "Line 3", text: "  sum += nums[i]; // returns 50 instead of 60", hint: "Line 3 adds whatever index i points to—look at where i starts." }
+      { label: "Line 3", text: "  sum += nums[i]; // returns 50 instead of 60", hint: "Line 3 adds whatever index i points to. Look at where i starts." }
     ],
     sandboxType: "coding",
     explainQuestion: "Explain why this loop returned 50 instead of 60:",
@@ -147,58 +144,33 @@ const BUILTIN_LEVELS = [
 let LEVELS = [...BUILTIN_LEVELS];
 let currentLevel = 0;
 const mastered = new Set();
-let xp = 0;
-let streak = 0;
-let bestStreak = 0;
+let xp = 0, streak = 0, bestStreak = 0;
 const stats = { diagRight: 0, diagTotal: 0, expRight: 0, expTotal: 0, transRight: 0, transTotal: 0 };
 
-// --- Navigation ---
+// ---------- Navigation & badges ----------
 function switchView(view) {
   ['play', 'create', 'analytics'].forEach(v => {
     document.getElementById(`view-${v}`).classList.toggle('hidden', v !== view);
-    const btn = document.getElementById(`nav-${v}`);
-    btn.className = v === view
+    document.getElementById(`nav-${v}`).className = v === view
       ? 'py-2.5 px-3 rounded-xl text-sm font-semibold border transition bg-emerald-500/20 border-emerald-400 text-emerald-300'
       : 'py-2.5 px-3 rounded-xl text-sm font-semibold border transition bg-slate-900 border-slate-800 text-slate-400 hover:text-slate-200';
   });
   if (view === 'analytics') updateAnalytics();
 }
-
-function addXP(amount) {
-  xp += amount;
-  streak += 1;
-  if (streak > bestStreak) bestStreak = streak;
-  updateHeaderBadges();
-}
-
-function resetStreak() {
-  streak = 0;
-  updateHeaderBadges();
-}
-
+function addXP(n) { xp += n; streak += 1; if (streak > bestStreak) bestStreak = streak; updateHeaderBadges(); }
+function resetStreak() { streak = 0; updateHeaderBadges(); }
 function updateHeaderBadges() {
   document.getElementById('xp-badge').textContent = `${xp} XP`;
   document.getElementById('streak-badge').textContent = `🔥 ${streak} Streak`;
 }
 
-// --- Interactive Sandboxes ---
+// ---------- Sandboxes for levels 2-4 ----------
 let codeStepIdx = -1;
 let codeStartIndex = 1;
 
 function renderSandbox(type) {
   const box = document.getElementById('s2-sandbox');
-  if (type === 'fractions') {
-    box.innerHTML = `
-      <div class="flex flex-wrap items-center justify-between gap-2 mb-3">
-        <span class="text-xs uppercase tracking-wider text-amber-400 font-semibold">Interactive Sandbox: Fraction Slicer</span>
-        <div class="flex gap-1.5 text-xs">
-          <button onclick="setFracMode('raw')" class="px-2.5 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-600">Raw Pieces</button>
-          <button onclick="setFracMode('common')" class="px-2.5 py-1 rounded-lg bg-emerald-500/20 hover:bg-emerald-500/30 border border-emerald-400 text-emerald-300">Slice into 12ths</button>
-        </div>
-      </div>
-      <div id="frac-display" class="space-y-2.5 text-xs"></div>`;
-    setFracMode('raw');
-  } else if (type === 'algebra') {
+  if (type === 'algebra') {
     box.innerHTML = `
       <div class="flex items-center justify-between mb-2">
         <span class="text-xs uppercase tracking-wider text-amber-400 font-semibold">Interactive Sandbox: Test Any Value of x</span>
@@ -231,36 +203,19 @@ function renderSandbox(type) {
       <div id="pct-display" class="space-y-2 text-xs"></div>`;
     updatePct(50);
   } else {
-    box.innerHTML = `<p class="text-xs text-emerald-300 font-semibold">Custom Puzzle Mode • Explain the broken step clearly to unlock the transfer check.</p>`;
-  }
-}
-
-function setFracMode(mode) {
-  const el = document.getElementById('frac-display');
-  if (mode === 'raw') {
-    el.innerHTML = `
-      <div><div class="flex justify-between mb-1"><span>1/3</span><span>33.3%</span></div><div class="w-full bg-slate-800 h-4 rounded overflow-hidden"><div class="bg-sky-400 h-4" style="width:33.3%"></div></div></div>
-      <div><div class="flex justify-between mb-1"><span>1/4</span><span>25.0%</span></div><div class="w-full bg-slate-800 h-4 rounded overflow-hidden"><div class="bg-indigo-400 h-4" style="width:25%"></div></div></div>
-      <div><div class="flex justify-between mb-1"><span>Student's 2/7</span><span class="text-rose-400">28.6% (smaller than 1/3!)</span></div><div class="w-full bg-slate-800 h-4 rounded overflow-hidden"><div class="bg-rose-500 h-4" style="width:28.6%"></div></div></div>`;
-  } else {
-    el.innerHTML = `
-      <div><div class="flex justify-between mb-1"><span>1/3 = 4/12</span><span>4 equal pieces</span></div><div class="grid grid-cols-12 gap-0.5 h-4">${Array.from({length:12},(_,i)=>`<div class="rounded-sm ${i<4?'bg-sky-400':'bg-slate-800'}"></div>`).join('')}</div></div>
-      <div><div class="flex justify-between mb-1"><span>1/4 = 3/12</span><span>3 equal pieces</span></div><div class="grid grid-cols-12 gap-0.5 h-4">${Array.from({length:12},(_,i)=>`<div class="rounded-sm ${i<3?'bg-indigo-400':'bg-slate-800'}"></div>`).join('')}</div></div>
-      <div><div class="flex justify-between mb-1"><span class="text-emerald-400 font-semibold">True Sum = 7/12 (58.3%)</span><span>4 + 3 = 7 twelfths!</span></div><div class="grid grid-cols-12 gap-0.5 h-4">${Array.from({length:12},(_,i)=>`<div class="rounded-sm ${i<7?'bg-emerald-400':'bg-slate-800'}"></div>`).join('')}</div></div>`;
+    box.innerHTML = `<p class="text-xs text-emerald-300 font-semibold">Custom Puzzle Mode • Explain the broken step clearly to finish the level.</p>`;
   }
 }
 
 function updateAlgebra(x) {
   x = Number(x);
   document.getElementById('alg-x-val').textContent = `x = ${x}`;
-  const real = 2 * (x + 5);
-  const buggy = 2 * x + 5;
+  const real = 2 * (x + 5), buggy = 2 * x + 5;
   document.getElementById('alg-display').innerHTML = `
     <div class="bg-emerald-500/15 border border-emerald-500/40 rounded-lg p-2.5"><div class="text-slate-400">2(x + 5)</div><div class="text-lg font-bold text-emerald-300">${real}</div></div>
     <div class="bg-rose-500/15 border border-rose-500/40 rounded-lg p-2.5"><div class="text-slate-400">Student: 2x + 5</div><div class="text-lg font-bold text-rose-300">${buggy}</div></div>
     <div class="bg-slate-800 border border-slate-700 rounded-lg p-2.5"><div class="text-slate-400">Missing Amount</div><div class="text-lg font-bold text-amber-300">-${real - buggy}</div></div>`;
 }
-
 function toggleCodeStart() {
   codeStartIndex = codeStartIndex === 1 ? 0 : 1;
   codeStepIdx = -1;
@@ -271,14 +226,12 @@ function toggleCodeStart() {
     : 'px-2.5 py-1 rounded-lg bg-emerald-500/20 border border-emerald-400 text-emerald-300';
   renderCodeState();
 }
-
 function stepCode() {
   if (codeStepIdx === -1) codeStepIdx = codeStartIndex;
   else if (codeStepIdx < 2) codeStepIdx++;
   else codeStepIdx = -1;
   renderCodeState();
 }
-
 function renderCodeState() {
   const arr = [10, 20, 30];
   let sum = 0;
@@ -291,7 +244,6 @@ function renderCodeState() {
   }).join('');
   document.getElementById('code-sum').textContent = `Current sum = ${sum} (Expected full sum: 60)`;
 }
-
 function updatePct(p) {
   p = Number(p);
   document.getElementById('pct-val').textContent = `±${p}%`;
@@ -300,13 +252,223 @@ function updatePct(p) {
   document.getElementById('pct-display').innerHTML = `
     <div class="flex justify-between"><span>Start: $100</span><span class="text-sky-400">After +${p}%: $${afterUp.toFixed(0)}</span><span class="text-rose-400 font-bold">After -${p}%: $${afterDown.toFixed(0)}</span></div>
     <div class="w-full bg-slate-800 h-3.5 rounded overflow-hidden"><div class="bg-rose-500 h-3.5 transition-all" style="width:${afterDown}%"></div></div>
-    <p class="text-slate-400">Notice you always lose $${(100 - afterDown).toFixed(0)} because the -${p}% applies to the larger $${afterUp.toFixed(0)} base!</p>`;
+    <p class="text-slate-400">You always lose $${(100 - afterDown).toFixed(0)} because the -${p}% applies to the larger $${afterUp.toFixed(0)} base.</p>`;
 }
 
-// --- Game Flow ---
+// ---------- Predict → Test → Revise (Fractions level) ----------
+let pf = {};
+function pfReset() {
+  pf = { phase: 0, prediction: null, revised: null, c3: new Set(), c4: new Set(), tested: false, firstTry: null, attempts: 0 };
+}
+function ensurePredictContainer() {
+  if (!document.getElementById('predict-flow')) {
+    const d = document.createElement('div');
+    d.id = 'predict-flow';
+    d.className = 'hidden';
+    document.getElementById('view-play').appendChild(d);
+  }
+}
+const PF_LABELS = ['Predict', 'Test', 'Revise', 'Explain', 'Fresh Problem', 'Summary'];
+const verdictText = v => v === 'ok' ? 'Believable' : 'Not believable';
+
+function pfFeedback(msg, cls) {
+  const el = document.getElementById('pf-fb');
+  if (el) { el.className = `text-sm mt-3 min-h-[22px] ${cls}`; el.textContent = msg; }
+}
+function pfSetStage() {
+  document.getElementById('progress-bar').style.width = `${Math.round(((pf.phase + 1) / PF_LABELS.length) * 100)}%`;
+  document.getElementById('stage-label').textContent = `Step ${pf.phase + 1} of ${PF_LABELS.length} • ${PF_LABELS[pf.phase]}`;
+}
+function renderCells(key, colorClass) {
+  const set = pf[key];
+  return `<div class="grid grid-cols-12 gap-1">${Array.from({ length: 12 }, (_, i) => `
+    <button onclick="pfToggle('${key}', ${i})" class="h-9 rounded-md border transition ${set.has(i) ? colorClass + ' border-white/40' : 'bg-slate-800 border-slate-700 hover:bg-slate-700'}"></button>`).join('')}</div>`;
+}
+
+function renderPredict() {
+  const el = document.getElementById('predict-flow');
+  pfSetStage();
+  const intro = `<div class="bg-slate-950/80 border border-slate-800 rounded-xl p-4 mb-5 text-sm text-slate-300">
+      A student solved <span class="font-mono text-white font-semibold">1/3 + 1/4</span> by adding tops and bottoms:
+      <span class="font-mono text-white font-semibold">(1+1)/(3+4) = 2/7</span>.</div>`;
+  let body = '';
+
+  if (pf.phase === 0) {
+    body = `${intro}
+      <p class="text-sm text-slate-200 font-medium mb-3">Before testing anything, commit to a prediction: is 2/7 a believable answer?</p>
+      <div class="grid grid-cols-2 gap-3">
+        <button onclick="pfPredict('ok')" class="p-4 rounded-xl bg-slate-800/70 hover:bg-slate-800 border border-slate-700 text-sm">✅ Believable</button>
+        <button onclick="pfPredict('bad')" class="p-4 rounded-xl bg-slate-800/70 hover:bg-slate-800 border border-slate-700 text-sm">❌ Not believable</button>
+      </div>`;
+  } else if (pf.phase === 1) {
+    body = `${intro}
+      <p class="text-xs uppercase tracking-wider text-amber-400 font-semibold mb-2">Test it: shade the bar in twelfths</p>
+      <p class="text-sm text-slate-300 mb-1">Click pieces to shade <span class="text-sky-300 font-semibold">1/3</span> of a bar split into 12 equal pieces:</p>
+      ${renderCells('c3', 'bg-sky-400')}
+      <p class="text-sm text-slate-300 mt-4 mb-1">Now shade <span class="text-indigo-300 font-semibold">1/4</span> of another 12-piece bar:</p>
+      ${renderCells('c4', 'bg-indigo-400')}
+      <button onclick="pfCheckShade()" class="mt-4 px-5 py-2.5 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-semibold text-sm transition">Check my shading</button>
+      <div id="pf-evidence" class="${pf.tested ? '' : 'hidden'} mt-4 p-4 rounded-xl bg-emerald-500/10 border border-emerald-500/30 text-sm text-slate-200">
+        <p class="font-semibold text-emerald-300 mb-1">Evidence</p>
+        <p>1/3 = 4 twelfths and 1/4 = 3 twelfths, so the true sum is 7 twelfths (7/12 ≈ 0.58).</p>
+        <p class="mt-1">The student's 2/7 ≈ 0.29, which is smaller than 1/3 ≈ 0.33 on its own. Adding a positive amount can't make a number smaller.</p>
+        <button onclick="pfGo(2)" class="mt-3 px-4 py-2 rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-600 text-xs font-semibold">Continue →</button>
+      </div>
+      <p id="pf-fb" class="text-sm mt-3 min-h-[22px]"></p>`;
+  } else if (pf.phase === 2) {
+    body = `<div class="bg-slate-950/80 border border-slate-800 rounded-xl p-4 mb-5 text-sm text-slate-300">
+        Your first prediction: <span class="text-white font-semibold">${verdictText(pf.prediction)}</span>.</div>
+      <p class="text-sm text-slate-200 font-medium mb-3">Having seen the evidence, what is your final verdict on 2/7?</p>
+      <div class="grid grid-cols-2 gap-3">
+        <button onclick="pfRevise('ok')" class="p-4 rounded-xl bg-slate-800/70 hover:bg-slate-800 border border-slate-700 text-sm">✅ Believable</button>
+        <button onclick="pfRevise('bad')" class="p-4 rounded-xl bg-slate-800/70 hover:bg-slate-800 border border-slate-700 text-sm">❌ Not believable</button>
+      </div>
+      <p id="pf-fb" class="text-sm mt-3 min-h-[22px]"></p>`;
+  } else if (pf.phase === 3) {
+    body = `<p class="text-sm text-slate-200 font-medium mb-2">${esc(BUILTIN_LEVELS[0].explainQuestion)}</p>
+      <div id="pf-pills" class="flex flex-wrap gap-2 mb-2.5 text-xs"></div>
+      <textarea id="pf-input" rows="3" oninput="pfLive()" placeholder="Explain the flaw in your own words..."
+        class="w-full rounded-xl bg-slate-950 border border-slate-700 p-3 text-slate-100 text-sm focus:outline-none focus:border-emerald-400 mb-3"></textarea>
+      <div class="flex flex-wrap gap-2 items-center justify-between">
+        <button onclick="pfFill()" class="text-xs text-slate-400 hover:text-slate-200 underline">Judge Demo: Fill sample explanation</button>
+        <button onclick="pfExplain()" class="px-5 py-2.5 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-semibold text-sm transition">Submit to Rubric Coach</button>
+      </div>
+      <p id="pf-fb" class="text-sm mt-3 min-h-[22px]"></p>`;
+  } else if (pf.phase === 4) {
+    body = `<div class="bg-emerald-500/10 border border-emerald-500/30 rounded-xl p-4 mb-5">
+        <p class="text-xs uppercase tracking-wider text-emerald-300 font-semibold">Fresh Problem (no worked example)</p>
+        <p class="text-slate-200 text-sm mt-1.5">Solve <span class="font-mono text-white font-semibold">1/2 + 1/5</span>. Type your answer as a fraction.</p>
+      </div>
+      <div class="flex items-center gap-3 mb-3">
+        <input id="pf-num" type="number" placeholder="top" class="w-24 rounded-xl bg-slate-950 border border-slate-700 p-2.5 text-center text-slate-100" />
+        <span class="text-2xl text-slate-500">/</span>
+        <input id="pf-den" type="number" placeholder="bottom" class="w-24 rounded-xl bg-slate-950 border border-slate-700 p-2.5 text-center text-slate-100" />
+        <button onclick="pfSolve()" class="px-5 py-2.5 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-semibold text-sm transition">Submit</button>
+      </div>
+      <p id="pf-fb" class="text-sm mt-3 min-h-[22px]"></p>`;
+  } else {
+    const changed = pf.revised !== pf.prediction;
+    body = `<div class="text-center mb-4">
+        <div class="text-3xl mb-1">📋</div>
+        <h2 class="text-xl font-bold text-white">Session Summary</h2>
+      </div>
+      <div class="space-y-2 text-sm mb-5">
+        <div class="p-3 rounded-xl bg-slate-950 border border-slate-800 flex justify-between"><span class="text-slate-400">First prediction</span><span class="text-white font-semibold">${verdictText(pf.prediction)}</span></div>
+        <div class="p-3 rounded-xl bg-slate-950 border border-slate-800 flex justify-between"><span class="text-slate-400">Revised verdict after evidence</span><span class="text-white font-semibold">${verdictText(pf.revised)} ${changed ? '(changed)' : '(unchanged)'}</span></div>
+        <div class="p-3 rounded-xl bg-slate-950 border border-slate-800 flex justify-between"><span class="text-slate-400">Fresh problem 1/2 + 1/5</span><span class="text-white font-semibold">${pf.firstTry ? 'Correct on first try' : 'Solved after ' + pf.attempts + ' attempts'}</span></div>
+      </div>
+      <div class="text-center">
+        <button onclick="goNextLevel()" class="px-5 py-2.5 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-semibold text-sm transition">${mastered.size === LEVELS.length ? 'View Reasoning Analytics →' : 'Next Level →'}</button>
+      </div>`;
+  }
+  el.innerHTML = body;
+  if (pf.phase === 3) pfLive();
+}
+
+function pfGo(p) { pf.phase = p; renderPredict(); }
+function pfPredict(v) {
+  pf.prediction = v;
+  stats.diagTotal++;
+  if (v === 'bad') stats.diagRight++;
+  addXP(10);
+  playTone('good');
+  pfGo(1);
+}
+function pfToggle(key, i) {
+  if (pf[key].has(i)) pf[key].delete(i); else pf[key].add(i);
+  pf.tested = false;
+  renderPredict();
+}
+function pfCheckShade() {
+  if (pf.c3.size === 4 && pf.c4.size === 3) {
+    pf.tested = true;
+    addXP(25);
+    playTone('good');
+    renderPredict();
+  } else {
+    resetStreak();
+    playTone('bad');
+    pf.tested = false;
+    let msg = 'Not yet. ';
+    if (pf.c3.size !== 4) msg += 'How many twelfths make one third? (12 ÷ 3). ';
+    if (pf.c4.size !== 3) msg += 'How many twelfths make one fourth? (12 ÷ 4).';
+    renderPredict();
+    pfFeedback(msg, 'text-amber-400');
+  }
+}
+function pfRevise(v) {
+  pf.revised = v;
+  if (v === 'bad') {
+    playTone('good');
+    addXP(15);
+    pfGo(3);
+  } else {
+    resetStreak();
+    playTone('bad');
+    pfFeedback('Look again: 2/7 is smaller than 1/3 alone, yet we added another positive amount. Can a sum be smaller than one of its parts?', 'text-amber-400');
+  }
+}
+function pfLive() {
+  const text = (document.getElementById('pf-input') || { value: '' }).value.toLowerCase();
+  document.getElementById('pf-pills').innerHTML = BUILTIN_LEVELS[0].rubric.map(r => {
+    const hit = r.words.some(w => text.includes(w));
+    return `<span class="px-2.5 py-1 rounded-full border ${hit ? 'bg-emerald-500/20 border-emerald-400 text-emerald-300' : 'bg-slate-800 border-slate-700 text-slate-400'}">${hit ? '✓' : '○'} ${r.name}</span>`;
+  }).join('');
+}
+function pfFill() {
+  document.getElementById('pf-input').value = BUILTIN_LEVELS[0].sampleExplanation;
+  pfLive();
+}
+function pfExplain() {
+  const text = document.getElementById('pf-input').value.toLowerCase();
+  stats.expTotal++;
+  const missing = BUILTIN_LEVELS[0].rubric.filter(r => !r.words.some(w => text.includes(w)));
+  if (text.trim().length < 15) {
+    playTone('bad');
+    pfFeedback('Rubric Coach: Write at least one full sentence explaining the flaw.', 'text-amber-400');
+  } else if (missing.length <= 1) {
+    stats.expRight++;
+    addXP(40);
+    playTone('good');
+    pfFeedback('Rubric Coach: Your explanation covers the key ideas. +40 XP. Now try a fresh problem.', 'text-emerald-400');
+    setTimeout(() => pfGo(4), 800);
+  } else {
+    resetStreak();
+    playTone('bad');
+    pfFeedback(`Rubric Coach: ${missing[0].socratic}`, 'text-amber-400');
+  }
+}
+function pfSolve() {
+  const n = parseInt(document.getElementById('pf-num').value, 10);
+  const d = parseInt(document.getElementById('pf-den').value, 10);
+  if (isNaN(n) || isNaN(d) || d <= 0) {
+    pfFeedback('Enter a whole number for the top and a positive whole number for the bottom.', 'text-amber-400');
+    return;
+  }
+  pf.attempts++;
+  if (pf.attempts === 1) stats.transTotal++;
+  if (n * 10 === 7 * d) {
+    if (pf.attempts === 1) { pf.firstTry = true; stats.transRight++; }
+    else pf.firstTry = false;
+    addXP(50);
+    playTone('good');
+    mastered.add(0);
+    renderTabs();
+    pfFeedback('Correct! 1/2 + 1/5 = 5/10 + 2/10 = 7/10.', 'text-emerald-400');
+    setTimeout(() => pfGo(5), 900);
+  } else {
+    pf.firstTry = false;
+    resetStreak();
+    playTone('bad');
+    pfFeedback(pf.attempts === 1
+      ? 'Not quite. Hint: what denominator do 2 and 5 both divide into? Convert both fractions to that size first.'
+      : 'Still off. Try tenths: 1/2 = ?/10 and 1/5 = ?/10, then add the tops.', 'text-rose-400');
+  }
+}
+
+// ---------- Standard game flow (levels 2-4 and custom) ----------
 function renderTabs() {
-  const container = document.getElementById('level-tabs');
-  container.innerHTML = LEVELS.map((lvl, idx) => {
+  document.getElementById('level-tabs').innerHTML = LEVELS.map((lvl, idx) => {
     const isDone = mastered.has(idx);
     const isActive = idx === currentLevel;
     return `<button onclick="loadLevel(${idx})" class="px-2.5 py-2 rounded-xl text-xs font-medium border transition truncate ${
@@ -320,12 +482,23 @@ function renderTabs() {
 function loadLevel(idx) {
   currentLevel = idx;
   const lvl = LEVELS[idx];
+  ensurePredictContainer();
   ['stage-1', 'stage-2', 'stage-3', 'stage-done'].forEach(id => document.getElementById(id).classList.add('hidden'));
+  document.getElementById('level-topic').innerHTML = lvl.topic;
+
+  const pfEl = document.getElementById('predict-flow');
+  if (lvl.type === 'predict') {
+    pfReset();
+    pfEl.classList.remove('hidden');
+    renderPredict();
+    renderTabs();
+    return;
+  }
+  pfEl.classList.add('hidden');
+
   document.getElementById('stage-1').classList.remove('hidden');
   document.getElementById('progress-bar').style.width = '33%';
-  document.getElementById('level-topic').textContent = lvl.topic;
   document.getElementById('stage-label').textContent = 'Stage 1 of 3 • Spot the Flaw';
-
   document.getElementById('s1-prompt').innerHTML = lvl.prompt;
   document.getElementById('s1-feedback').textContent = '';
   document.getElementById('s1-steps').innerHTML = lvl.steps.map((s, i) => `
@@ -335,18 +508,19 @@ function loadLevel(idx) {
     </button>`).join('');
 
   renderSandbox(lvl.sandboxType);
-  document.getElementById('s2-question').textContent = lvl.explainQuestion;
+  document.getElementById('s2-question').innerHTML = lvl.explainQuestion;
   document.getElementById('s2-input').value = '';
   document.getElementById('s2-feedback').textContent = '';
   liveRubricCheck();
 
-  document.getElementById('s3-prompt').innerHTML = lvl.transferPrompt;
-  document.getElementById('s3-feedback').textContent = '';
-  document.getElementById('s3-options').innerHTML = lvl.transferOptions.map(opt => `
-    <button onclick="checkTransfer(${opt.correct})" class="w-full text-left p-3.5 rounded-xl bg-slate-800/70 hover:bg-slate-800 border border-slate-700 transition text-sm">
-      ${opt.text}
-    </button>`).join('');
-
+  if (!lvl.noTransfer) {
+    document.getElementById('s3-prompt').innerHTML = lvl.transferPrompt;
+    document.getElementById('s3-feedback').textContent = '';
+    document.getElementById('s3-options').innerHTML = shuffle(lvl.transferOptions).map(opt => `
+      <button onclick="checkTransfer(${opt.correct})" class="w-full text-left p-3.5 rounded-xl bg-slate-800/70 hover:bg-slate-800 border border-slate-700 transition text-sm">
+        ${opt.text}
+      </button>`).join('');
+  }
   renderTabs();
 }
 
@@ -359,12 +533,12 @@ function checkStep(stepIdx) {
     addXP(25);
     playTone('good');
     fb.className = 'text-sm text-emerald-400';
-    fb.textContent = 'Spot on! +25 XP. Explore the interactive sandbox and explain why it breaks...';
+    fb.textContent = 'Spot on! +25 XP. Explore the sandbox and explain why it breaks...';
     setTimeout(() => {
       document.getElementById('stage-1').classList.add('hidden');
       document.getElementById('stage-2').classList.remove('hidden');
       document.getElementById('progress-bar').style.width = '66%';
-      document.getElementById('stage-label').textContent = 'Stage 2 of 3 • Sandbox & Socratic Coach';
+      document.getElementById('stage-label').textContent = 'Stage 2 of 3 • Sandbox & Rubric Coach';
     }, 650);
   } else {
     resetStreak();
@@ -376,17 +550,29 @@ function checkStep(stepIdx) {
 
 function liveRubricCheck() {
   const lvl = LEVELS[currentLevel];
+  if (!lvl.rubric) return;
   const text = document.getElementById('s2-input').value.toLowerCase();
-  const pills = document.getElementById('s2-rubric-pills');
-  pills.innerHTML = lvl.rubric.map(r => {
+  document.getElementById('s2-rubric-pills').innerHTML = lvl.rubric.map(r => {
     const hit = r.words.some(w => text.includes(w));
     return `<span class="px-2.5 py-1 rounded-full border ${hit ? 'bg-emerald-500/20 border-emerald-400 text-emerald-300' : 'bg-slate-800 border-slate-700 text-slate-400'}">${hit ? '✓' : '○'} ${r.name}</span>`;
   }).join('');
 }
-
 function fillSample() {
   document.getElementById('s2-input').value = LEVELS[currentLevel].sampleExplanation;
   liveRubricCheck();
+}
+
+function finishLevel() {
+  mastered.add(currentLevel);
+  renderTabs();
+  document.getElementById('stage-2').classList.add('hidden');
+  document.getElementById('stage-3').classList.add('hidden');
+  document.getElementById('stage-done').classList.remove('hidden');
+  document.getElementById('progress-bar').style.width = '100%';
+  document.getElementById('stage-label').textContent = 'Completed';
+  document.getElementById('done-title').textContent = `${LEVELS[currentLevel].short} Complete!`;
+  document.getElementById('done-summary').innerHTML = `Misconception debugged: ${LEVELS[currentLevel].misconception}.`;
+  document.getElementById('next-btn').textContent = mastered.size === LEVELS.length ? 'View Reasoning Analytics →' : 'Next Level →';
 }
 
 function checkExplanation() {
@@ -394,18 +580,22 @@ function checkExplanation() {
   const text = document.getElementById('s2-input').value.toLowerCase();
   const fb = document.getElementById('s2-feedback');
   stats.expTotal++;
-
   const missing = lvl.rubric.filter(r => !r.words.some(w => text.includes(w)));
   if (text.trim().length < 15) {
     playTone('bad');
     fb.className = 'text-sm text-amber-400';
-    fb.textContent = 'Socratic Coach: Write at least one full sentence explaining the flaw.';
+    fb.textContent = 'Rubric Coach: Write at least one full sentence explaining the flaw.';
   } else if (missing.length <= 1) {
     stats.expRight++;
     addXP(40);
     playTone('good');
     fb.className = 'text-sm text-emerald-400';
-    fb.textContent = 'Socratic Coach: Strong reasoning! +40 XP. Now prove it on an unassisted transfer problem.';
+    if (lvl.noTransfer) {
+      fb.textContent = 'Rubric Coach: Your explanation covers the key ideas. +40 XP.';
+      setTimeout(finishLevel, 700);
+      return;
+    }
+    fb.textContent = 'Rubric Coach: Your explanation covers the key ideas. +40 XP. Now try the transfer problem.';
     setTimeout(() => {
       document.getElementById('stage-2').classList.add('hidden');
       document.getElementById('stage-3').classList.remove('hidden');
@@ -416,7 +606,7 @@ function checkExplanation() {
     resetStreak();
     playTone('bad');
     fb.className = 'text-sm text-amber-400';
-    fb.textContent = `Socratic Coach: ${missing[0].socratic}`;
+    fb.textContent = `Rubric Coach: ${missing[0].socratic}`;
   }
 }
 
@@ -427,20 +617,13 @@ function checkTransfer(isCorrect) {
     stats.transRight++;
     addXP(50);
     playTone('good');
-    mastered.add(currentLevel);
-    renderTabs();
-    document.getElementById('stage-3').classList.add('hidden');
-    document.getElementById('stage-done').classList.remove('hidden');
-    document.getElementById('progress-bar').style.width = '100%';
+    finishLevel();
     document.getElementById('stage-label').textContent = 'Completed (+50 XP)';
-    document.getElementById('done-title').textContent = `${LEVELS[currentLevel].short} Mastered!`;
-    document.getElementById('done-summary').textContent = `Misconception debugged: ${LEVELS[currentLevel].misconception}.`;
-    document.getElementById('next-btn').textContent = mastered.size === LEVELS.length ? 'View Reasoning Analytics →' : 'Next Level →';
   } else {
     resetStreak();
     playTone('bad');
     fb.className = 'text-sm text-rose-400';
-    fb.textContent = 'Not quite—apply the exact reasoning you explained in Stage 2.';
+    fb.textContent = 'Not quite. Apply the exact reasoning you explained in Stage 2.';
   }
 }
 
@@ -453,98 +636,100 @@ function goNextLevel() {
   }
 }
 
-// --- Create Studio (Shareable URL Hash) ---
+// ---------- Create Studio (safe, shareable URL) ----------
 function createAndPlayCustom() {
   const bugIdx = Number(document.getElementById('c-bug-idx').value);
   const kws = document.getElementById('c-keywords').value.split(',').map(s => s.trim().toLowerCase()).filter(Boolean);
   const customData = {
     topic: document.getElementById('c-topic').value || 'Custom Puzzle',
     prompt: document.getElementById('c-prompt').value,
-    steps: [
-      { label: 'Step 1', text: document.getElementById('c-step1').value, correct: bugIdx === 0, hint: 'Look closely at the other steps.' },
-      { label: 'Step 2', text: document.getElementById('c-step2').value, correct: bugIdx === 1, hint: 'Look closely at the other steps.' },
-      { label: 'Step 3', text: document.getElementById('c-step3').value, correct: bugIdx === 2, hint: 'Look closely at the other steps.' }
-    ],
+    steps: ['c-step1', 'c-step2', 'c-step3'].map((id, i) => ({ text: document.getElementById(id).value, correct: bugIdx === i })),
     explainQuestion: document.getElementById('c-explain-q').value,
     keywords: kws.length ? kws : ['because', 'reason']
   };
-
   const encoded = btoa(unescape(encodeURIComponent(JSON.stringify(customData))));
-  const shareUrl = `${location.origin}${location.pathname}#custom=${encoded}`;
-  document.getElementById('c-share-url').value = shareUrl;
+  document.getElementById('c-share-url').value = `${location.origin}${location.pathname}#custom=${encoded}`;
   document.getElementById('c-share-box').classList.remove('hidden');
-
   addCustomLevelToGame(customData);
   switchView('play');
   loadLevel(LEVELS.length - 1);
 }
 
 function addCustomLevelToGame(data) {
+  const steps = (Array.isArray(data.steps) ? data.steps : []).slice(0, 3).map((s, i) => ({
+    label: `Step ${i + 1}`,
+    text: esc(String(s.text || '').slice(0, 200)),
+    correct: !!s.correct,
+    hint: 'Look closely at the other steps.'
+  }));
+  if (steps.length < 3 || steps.filter(s => s.correct).length !== 1) throw new Error('Invalid puzzle');
+  const kws = (Array.isArray(data.keywords) ? data.keywords : []).slice(0, 10).map(k => String(k).toLowerCase().slice(0, 30)).filter(Boolean);
+  if (!kws.length) kws.push('because');
+  const half = Math.ceil(kws.length / 2);
+  const first = kws.slice(0, half);
+  const rest = kws.slice(half).length ? kws.slice(half) : first;
+  const topic = esc(String(data.topic || 'Custom Puzzle').slice(0, 80));
+
   const customLvl = {
     id: LEVELS.length,
     short: '★ Custom',
-    topic: data.topic,
-    misconception: `Custom challenge: ${data.topic}`,
-    prompt: data.prompt,
-    steps: data.steps,
+    topic,
+    misconception: `Custom challenge: ${topic}`,
+    prompt: esc(String(data.prompt || '').slice(0, 300)),
+    steps,
     sandboxType: 'custom',
-    explainQuestion: data.explainQuestion,
-    sampleExplanation: `This reasoning breaks because of ${data.keywords.slice(0, 3).join(', ')}.`,
+    noTransfer: true,
+    explainQuestion: esc(String(data.explainQuestion || 'Explain the flaw:').slice(0, 300)),
+    sampleExplanation: `This reasoning breaks because of ${kws.slice(0, 3).join(', ')}.`,
     rubric: [
-      { name: 'Key Concept 1', words: data.keywords.slice(0, Math.ceil(data.keywords.length / 2)), socratic: `Try mentioning concepts like: ${data.keywords.slice(0, 2).join(', ')}.` },
-      { name: 'Key Concept 2', words: data.keywords.slice(Math.ceil(data.keywords.length / 2)), socratic: `Also explain how ${data.keywords.slice(-2).join(' or ')} affects the result.` }
-    ],
-    transferPrompt: 'Quick Transfer Check: Did you identify the root cause rather than just memorizing the final answer?',
-    transferOptions: [
-      { text: 'A. Yes — I diagnosed the broken step and explained the underlying mechanism.', correct: true },
-      { text: 'B. No — I only guessed the final number.', correct: false }
+      { name: 'Key Concept 1', words: first, socratic: `Try mentioning concepts like: ${first.slice(0, 2).join(', ')}.` },
+      { name: 'Key Concept 2', words: rest, socratic: `Also explain how ${rest.slice(0, 2).join(' or ')} affects the result.` }
     ]
   };
-  if (LEVELS.length > BUILTIN_LEVELS.length) LEVELS.pop();
+  if (LEVELS.length > BUILTIN_LEVELS.length) {
+    mastered.delete(LEVELS.length - 1);
+    LEVELS.pop();
+  }
   LEVELS.push(customLvl);
 }
 
-// --- Analytics ---
+// ---------- Analytics ----------
 function pct(right, total) { return total === 0 ? 0 : Math.round((right / total) * 100); }
 
 function updateAnalytics() {
   document.getElementById('stat-mastered').textContent = `${mastered.size} / ${LEVELS.length}`;
   document.getElementById('stat-xp').textContent = xp;
   document.getElementById('stat-streak').textContent = bestStreak;
-
   const d = pct(stats.diagRight, stats.diagTotal);
   const e = pct(stats.expRight, stats.expTotal);
   const t = pct(stats.transRight, stats.transTotal);
-
   document.getElementById('pct-diagnosis').textContent = `${d}%`;
   document.getElementById('bar-diagnosis').style.width = `${d}%`;
   document.getElementById('pct-explanation').textContent = `${e}%`;
   document.getElementById('bar-explanation').style.width = `${e}%`;
   document.getElementById('pct-transfer').textContent = `${t}%`;
   document.getElementById('bar-transfer').style.width = `${t}%`;
-
   document.getElementById('analytics-list').innerHTML = LEVELS.map((lvl, i) => `
     <div class="p-3 rounded-xl border flex items-center justify-between text-xs ${mastered.has(i) ? 'bg-emerald-500/10 border-emerald-500/30 text-emerald-200' : 'bg-slate-950 border-slate-800 text-slate-500'}">
-      <div><span class="font-semibold">${lvl.topic}</span> — ${lvl.misconception}</div>
-      <span>${mastered.has(i) ? '✓ Mastered' : 'Pending'}</span>
+      <div><span class="font-semibold">${lvl.short}</span>: ${lvl.misconception}</div>
+      <span>${mastered.has(i) ? '✓ Completed' : 'Pending'}</span>
     </div>`).join('');
 }
 
 function resetAll() {
   mastered.clear();
+  LEVELS = [...BUILTIN_LEVELS];
   xp = 0; streak = 0; bestStreak = 0;
   Object.keys(stats).forEach(k => stats[k] = 0);
   updateHeaderBadges();
-  updateAnalytics();
   switchView('play');
   loadLevel(0);
 }
 
-// --- Boot & Check for Shared Custom URL ---
+// ---------- Boot ----------
 if (location.hash.startsWith('#custom=')) {
   try {
-    const raw = location.hash.slice(8);
-    const parsed = JSON.parse(decodeURIComponent(escape(atob(raw))));
+    const parsed = JSON.parse(decodeURIComponent(escape(atob(location.hash.slice(8)))));
     addCustomLevelToGame(parsed);
     loadLevel(LEVELS.length - 1);
   } catch (e) {
