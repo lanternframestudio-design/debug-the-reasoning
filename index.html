@@ -3,61 +3,76 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Debug the Reasoning — ConstructEd 2026</title>
+  <title>Debug the Reasoning — Interactive Learning Studio</title>
   <script src="https://cdn.tailwindcss.com"></script>
 </head>
-<body class="bg-slate-950 text-slate-100 min-h-screen flex items-center justify-center p-4 font-sans">
-  <div class="max-w-2xl w-full bg-slate-900 border border-slate-800 rounded-2xl p-6 md:p-8 shadow-2xl">
-    <!-- Top Header -->
-    <div class="flex flex-wrap items-center justify-between gap-3 mb-5">
+<body class="bg-slate-950 text-slate-100 min-h-screen flex flex-col items-center p-4 md:p-6 font-sans">
+  <div class="max-w-3xl w-full">
+    <!-- Top Bar -->
+    <header class="flex flex-wrap items-center justify-between gap-3 mb-5 bg-slate-900/90 border border-slate-800 rounded-2xl px-5 py-4 shadow-xl">
       <div>
-        <span class="text-xs font-semibold uppercase tracking-wider text-emerald-400">ConstructEd 2026 • Beyond the Right Answer</span>
-        <h1 class="text-2xl font-bold text-white mt-0.5">Debug the Reasoning</h1>
+        <span class="text-[11px] font-semibold uppercase tracking-wider text-emerald-400">ConstructEd 2026 • Beyond the Right Answer</span>
+        <h1 class="text-xl md:text-2xl font-bold text-white">Debug the Reasoning</h1>
       </div>
-      <div class="flex items-center gap-2">
-        <span id="score-badge" class="px-3 py-1 rounded-full text-xs font-semibold bg-emerald-500/15 text-emerald-300 border border-emerald-500/30">
-          Mastered: 0 / 4
-        </span>
+      <div class="flex items-center gap-2 text-xs">
+        <span id="xp-badge" class="px-3 py-1.5 rounded-full bg-indigo-500/15 text-indigo-300 border border-indigo-500/30 font-semibold">0 XP</span>
+        <span id="streak-badge" class="px-3 py-1.5 rounded-full bg-amber-500/15 text-amber-300 border border-amber-500/30 font-semibold">🔥 0 Streak</span>
+        <button id="sound-btn" onclick="toggleSound()" class="px-3 py-1.5 rounded-full bg-slate-800 hover:bg-slate-700 text-slate-300 border border-slate-700 transition" title="Toggle Sound">🔊</button>
       </div>
-    </div>
+    </header>
 
-    <!-- Level Selector Pills -->
-    <div id="level-tabs" class="grid grid-cols-2 sm:grid-cols-4 gap-2 mb-6"></div>
+    <!-- Navigation Tabs -->
+    <nav class="grid grid-cols-3 gap-2 mb-5">
+      <button id="nav-play" onclick="switchView('play')" class="py-2.5 px-3 rounded-xl text-sm font-semibold border transition bg-emerald-500/20 border-emerald-400 text-emerald-300">
+        🎮 Play Lab
+      </button>
+      <button id="nav-create" onclick="switchView('create')" class="py-2.5 px-3 rounded-xl text-sm font-semibold border transition bg-slate-900 border-slate-800 text-slate-400 hover:text-slate-200">
+        🛠️ Create Studio
+      </button>
+      <button id="nav-analytics" onclick="switchView('analytics')" class="py-2.5 px-3 rounded-xl text-sm font-semibold border transition bg-slate-900 border-slate-800 text-slate-400 hover:text-slate-200">
+        📊 Analytics
+      </button>
+    </nav>
 
-    <!-- Progress Bar -->
-    <div class="w-full bg-slate-800 h-1.5 rounded-full overflow-hidden mb-6">
-      <div id="progress-bar" class="bg-emerald-400 h-1.5 transition-all duration-300" style="width: 33%"></div>
-    </div>
+    <!-- VIEW 1: PLAY LAB -->
+    <main id="view-play" class="bg-slate-900 border border-slate-800 rounded-2xl p-6 md:p-7 shadow-2xl">
+      <div id="level-tabs" class="grid grid-cols-2 sm:grid-cols-4 gap-2 mb-5"></div>
 
-    <!-- Active Game Container -->
-    <div id="game-view">
+      <div class="w-full bg-slate-800 h-1.5 rounded-full overflow-hidden mb-6">
+        <div id="progress-bar" class="bg-emerald-400 h-1.5 transition-all duration-300" style="width: 33%"></div>
+      </div>
+
       <div class="flex items-center justify-between mb-3">
         <span id="level-topic" class="text-xs font-semibold uppercase tracking-wider text-sky-400"></span>
         <span id="stage-label" class="text-xs text-slate-400">Stage 1 of 3 • Spot the Flaw</span>
       </div>
 
-      <!-- Stage 1: Spot the Error -->
+      <!-- Stage 1 -->
       <div id="stage-1">
         <p id="s1-prompt" class="text-slate-300 mb-4 text-sm md:text-base"></p>
         <div id="s1-steps" class="space-y-2.5 mb-4"></div>
-        <p id="s1-feedback" class="text-sm min-h-[20px]"></p>
+        <p id="s1-feedback" class="text-sm min-h-[22px]"></p>
       </div>
 
-      <!-- Stage 2: Visual + Explain Why -->
+      <!-- Stage 2: Interactive Sandbox + Local Socratic Engine -->
       <div id="stage-2" class="hidden">
-        <div id="s2-visual" class="bg-slate-800/60 border border-slate-700 rounded-xl p-4 mb-5"></div>
+        <div id="s2-sandbox" class="bg-slate-950/80 border border-slate-800 rounded-xl p-4 mb-5"></div>
+
         <label id="s2-question" class="block text-sm text-slate-200 font-medium mb-2"></label>
-        <textarea id="s2-input" rows="3" placeholder="Type your one-sentence explanation here..."
+        <div id="s2-rubric-pills" class="flex flex-wrap gap-2 mb-2.5 text-xs"></div>
+
+        <textarea id="s2-input" rows="3" oninput="liveRubricCheck()" placeholder="Explain the flaw in your own words..."
           class="w-full rounded-xl bg-slate-950 border border-slate-700 p-3 text-slate-100 text-sm focus:outline-none focus:border-emerald-400 mb-3"></textarea>
+
         <div class="flex flex-wrap gap-2 items-center justify-between">
           <button onclick="fillSample()" class="text-xs text-slate-400 hover:text-slate-200 underline">
             Judge Demo: Fill sample explanation
           </button>
           <button onclick="checkExplanation()" class="px-5 py-2.5 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-semibold text-sm transition">
-            Check Reasoning
+            Submit to Socratic Coach
           </button>
         </div>
-        <p id="s2-feedback" class="text-sm mt-3 min-h-[20px]"></p>
+        <p id="s2-feedback" class="text-sm mt-3 min-h-[22px]"></p>
       </div>
 
       <!-- Stage 3: Transfer Challenge -->
@@ -67,306 +82,125 @@
           <p id="s3-prompt" class="text-slate-200 text-sm mt-1.5"></p>
         </div>
         <div id="s3-options" class="space-y-2.5 mb-4"></div>
-        <p id="s3-feedback" class="text-sm min-h-[20px]"></p>
+        <p id="s3-feedback" class="text-sm min-h-[22px]"></p>
       </div>
 
       <!-- Level Complete -->
-      <div id="stage-level-done" class="hidden text-center py-5">
-        <div class="text-3xl mb-2">✅</div>
+      <div id="stage-done" class="hidden text-center py-6">
+        <div class="text-4xl mb-2">✅</div>
         <h2 id="done-title" class="text-xl font-bold text-white mb-1">Level Mastered!</h2>
         <p id="done-summary" class="text-slate-300 text-sm mb-5"></p>
         <button id="next-btn" onclick="goNextLevel()" class="px-5 py-2.5 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-semibold text-sm transition">
           Next Level →
         </button>
       </div>
-    </div>
+    </main>
 
-    <!-- Final Mastery Report -->
-    <div id="report-view" class="hidden">
-      <div class="text-center mb-6">
-        <div class="text-4xl mb-2">🏆</div>
-        <h2 class="text-2xl font-bold text-white">Reasoning Mastery Report</h2>
-        <p class="text-slate-300 text-sm mt-1">You didn't just find right answers—you diagnosed and transferred 4 core misconceptions.</p>
+    <!-- VIEW 2: CREATE STUDIO -->
+    <section id="view-create" class="hidden bg-slate-900 border border-slate-800 rounded-2xl p-6 md:p-7 shadow-2xl">
+      <h2 class="text-lg font-bold text-white mb-1">Custom Puzzle Studio</h2>
+      <p class="text-xs text-slate-400 mb-5">Teachers and students can build their own flawed-reasoning puzzle and share it via a zero-backend URL.</p>
+
+      <div class="space-y-3 text-sm">
+        <div>
+          <label class="block text-xs text-slate-400 mb-1">Topic Name</label>
+          <input id="c-topic" type="text" value="Science • Gravity" class="w-full rounded-xl bg-slate-950 border border-slate-700 p-2.5 text-slate-100" />
+        </div>
+        <div>
+          <label class="block text-xs text-slate-400 mb-1">Problem Prompt</label>
+          <input id="c-prompt" type="text" value="A student claims a heavy bowling ball falls faster than a feather in a vacuum. Click the broken step:" class="w-full rounded-xl bg-slate-950 border border-slate-700 p-2.5 text-slate-100" />
+        </div>
+        <div class="grid grid-cols-1 md:grid-cols-3 gap-2.5">
+          <div>
+            <label class="block text-xs text-slate-400 mb-1">Step 1</label>
+            <input id="c-step1" type="text" value="Drop both in a vacuum chamber." class="w-full rounded-xl bg-slate-950 border border-slate-700 p-2.5 text-slate-100 text-xs" />
+          </div>
+          <div>
+            <label class="block text-xs text-slate-400 mb-1">Step 2</label>
+            <input id="c-step2" type="text" value="Heavier mass accelerates faster." class="w-full rounded-xl bg-slate-950 border border-slate-700 p-2.5 text-slate-100 text-xs" />
+          </div>
+          <div>
+            <label class="block text-xs text-slate-400 mb-1">Step 3</label>
+            <input id="c-step3" type="text" value="Bowling ball hits first." class="w-full rounded-xl bg-slate-950 border border-slate-700 p-2.5 text-slate-100 text-xs" />
+          </div>
+        </div>
+        <div class="grid grid-cols-1 md:grid-cols-2 gap-2.5">
+          <div>
+            <label class="block text-xs text-slate-400 mb-1">Which Step Has the Flaw?</label>
+            <select id="c-bug-idx" class="w-full rounded-xl bg-slate-950 border border-slate-700 p-2.5 text-slate-100">
+              <option value="0">Step 1</option>
+              <option value="1" selected>Step 2</option>
+              <option value="2">Step 3</option>
+            </select>
+          </div>
+          <div>
+            <label class="block text-xs text-slate-400 mb-1">Key Concept Words (comma-separated)</label>
+            <input id="c-keywords" type="text" value="air, resistance, gravity, same, rate, vacuum" class="w-full rounded-xl bg-slate-950 border border-slate-700 p-2.5 text-slate-100" />
+          </div>
+        </div>
+        <div>
+          <label class="block text-xs text-slate-400 mb-1">Explanation Question</label>
+          <input id="c-explain-q" type="text" value="Explain why both objects hit the ground at the same time in a vacuum:" class="w-full rounded-xl bg-slate-950 border border-slate-700 p-2.5 text-slate-100" />
+        </div>
+
+        <div class="flex flex-wrap gap-2.5 pt-2">
+          <button onclick="createAndPlayCustom()" class="px-5 py-2.5 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-semibold transition">
+            Play & Generate Share Link
+          </button>
+        </div>
+
+        <div id="c-share-box" class="hidden mt-4 p-3.5 rounded-xl bg-slate-950 border border-emerald-500/40">
+          <p class="text-xs text-emerald-400 font-semibold mb-1.5">Shareable Puzzle URL (copy and send to anyone):</p>
+          <input id="c-share-url" type="text" readonly class="w-full bg-slate-900 border border-slate-700 rounded-lg p-2 text-xs text-slate-200 font-mono" onclick="this.select()" />
+        </div>
       </div>
-      <div id="report-list" class="space-y-2.5 mb-6"></div>
-      <div class="flex justify-center">
-        <button onclick="resetAll()" class="px-5 py-2.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-white font-medium text-sm transition">
-          Play Again
-        </button>
+    </section>
+
+    <!-- VIEW 3: ANALYTICS DASHBOARD -->
+    <section id="view-analytics" class="hidden bg-slate-900 border border-slate-800 rounded-2xl p-6 md:p-7 shadow-2xl">
+      <div class="flex items-center justify-between mb-5">
+        <div>
+          <h2 class="text-lg font-bold text-white">Reasoning Profile Dashboard</h2>
+          <p class="text-xs text-slate-400">Tracks how you think—not just whether you got the right answer.</p>
+        </div>
+        <button onclick="resetAll()" class="text-xs text-rose-400 hover:text-rose-300 underline">Reset Progress</button>
       </div>
-    </div>
+
+      <div class="grid grid-cols-3 gap-3 mb-6 text-center">
+        <div class="bg-slate-950 border border-slate-800 rounded-xl p-3">
+          <div id="stat-mastered" class="text-xl font-bold text-emerald-400">0 / 4</div>
+          <div class="text-[11px] text-slate-400">Mastered</div>
+        </div>
+        <div class="bg-slate-950 border border-slate-800 rounded-xl p-3">
+          <div id="stat-xp" class="text-xl font-bold text-indigo-400">0</div>
+          <div class="text-[11px] text-slate-400">Total XP</div>
+        </div>
+        <div class="bg-slate-950 border border-slate-800 rounded-xl p-3">
+          <div id="stat-streak" class="text-xl font-bold text-amber-400">0</div>
+          <div class="text-[11px] text-slate-400">Best Streak</div>
+        </div>
+      </div>
+
+      <div class="space-y-4 mb-6 text-xs">
+        <div>
+          <div class="flex justify-between mb-1"><span class="text-slate-300 font-medium">1. Error Diagnosis Accuracy</span><span id="pct-diagnosis" class="text-sky-400 font-mono">0%</span></div>
+          <div class="w-full bg-slate-800 h-2.5 rounded-full overflow-hidden"><div id="bar-diagnosis" class="bg-sky-400 h-2.5 transition-all" style="width:0%"></div></div>
+        </div>
+        <div>
+          <div class="flex justify-between mb-1"><span class="text-slate-300 font-medium">2. Explanation Depth (Socratic Rubric)</span><span id="pct-explanation" class="text-indigo-400 font-mono">0%</span></div>
+          <div class="w-full bg-slate-800 h-2.5 rounded-full overflow-hidden"><div id="bar-explanation" class="bg-indigo-400 h-2.5 transition-all" style="width:0%"></div></div>
+        </div>
+        <div>
+          <div class="flex justify-between mb-1"><span class="text-slate-300 font-medium">3. Unassisted Transfer Mastery</span><span id="pct-transfer" class="text-emerald-400 font-mono">0%</span></div>
+          <div class="w-full bg-slate-800 h-2.5 rounded-full overflow-hidden"><div id="bar-transfer" class="bg-emerald-400 h-2.5 transition-all" style="width:0%"></div></div>
+        </div>
+      </div>
+
+      <h3 class="text-xs uppercase tracking-wider text-slate-400 font-semibold mb-2.5">Misconceptions Debugged</h3>
+      <div id="analytics-list" class="space-y-2"></div>
+    </section>
   </div>
 
-  <script>
-    const LEVELS = [
-      {
-        id: 0,
-        short: "1. Fractions",
-        topic: "Math • Fractions",
-        misconception: "Adding denominators directly across different-sized pieces",
-        prompt: 'A student tried to solve <span class="font-mono text-white font-semibold">1/3 + 1/4</span>. <span class="text-emerald-400">Click the first step where their reasoning breaks.</span>',
-        steps: [
-          { label: "Step 1", text: "Problem: 1/3 + 1/4", hint: "Step 1 just states the problem. Look at what the student does next." },
-          { label: "Step 2", text: "Add tops and bottoms: (1 + 1) / (3 + 4)", correct: true },
-          { label: "Step 3", text: "Final Answer: 2/7", hint: "2/7 is wrong, but the logical mistake happened one step earlier." }
-        ],
-        visualHTML: `
-          <p class="text-xs uppercase tracking-wider text-amber-400 font-semibold mb-3">Visual Check: Why 1/3 + 1/4 ≠ 2/7</p>
-          <div class="space-y-2 text-xs">
-            <div><div class="flex justify-between mb-1"><span>1/3 (one third)</span><span>33.3%</span></div><div class="w-full bg-slate-700 h-3.5 rounded overflow-hidden"><div class="bg-sky-400 h-3.5" style="width:33.3%"></div></div></div>
-            <div><div class="flex justify-between mb-1"><span>1/4 (one fourth)</span><span>25.0%</span></div><div class="w-full bg-slate-700 h-3.5 rounded overflow-hidden"><div class="bg-indigo-400 h-3.5" style="width:25%"></div></div></div>
-            <div><div class="flex justify-between mb-1"><span>Student guess: 2/7</span><span class="text-rose-400">28.6% (smaller than 1/3 alone!)</span></div><div class="w-full bg-slate-700 h-3.5 rounded overflow-hidden"><div class="bg-rose-500 h-3.5" style="width:28.6%"></div></div></div>
-          </div>`,
-        explainQuestion: "In one sentence, explain why you cannot add the denominators directly:",
-        sampleExplanation: "Thirds and fourths are different-sized pieces, so you need a common denominator before adding them.",
-        keywords: ["size", "different", "common", "denominator", "equal", "same", "piece", "smaller"],
-        explainHint: "Hint: Mention piece sizes (different/equal) or why a common denominator is required.",
-        transferPrompt: 'Another student writes: <span class="font-mono text-white">1/2 + 1/5 = 2/7</span>. Which explanation best exposes the same flaw?',
-        transferOptions: [
-          { text: "A. They forgot to multiply the numerators together.", correct: false },
-          { text: "B. 2/7 is smaller than 1/2 alone because halves and fifths are different-sized pieces and need a common denominator.", correct: true },
-          { text: "C. You can only add fractions when the numerators are different.", correct: false }
-        ]
-      },
-      {
-        id: 1,
-        short: "2. Algebra",
-        topic: "Algebra • Distribution",
-        misconception: "Multiplying only the first term inside parentheses",
-        prompt: 'A student tried to simplify <span class="font-mono text-white font-semibold">2(x + 5)</span>. <span class="text-emerald-400">Click the first step where their reasoning breaks.</span>',
-        steps: [
-          { label: "Step 1", text: "Expression: 2(x + 5)", hint: "Step 1 is the original expression. Check the expansion step." },
-          { label: "Step 2", text: "Multiply 2 by x, keep the + 5: 2x + 5", correct: true },
-          { label: "Step 3", text: "Test x = 3 → 2(3) + 5 = 11", hint: "The arithmetic in Step 3 is right, but it uses the broken formula from Step 2." }
-        ],
-        visualHTML: `
-          <p class="text-xs uppercase tracking-wider text-amber-400 font-semibold mb-3">Visual Check: 2 Groups of (x + 5)</p>
-          <div class="grid grid-cols-2 gap-2 text-xs text-center font-mono">
-            <div class="bg-sky-500/20 border border-sky-400/40 rounded-lg p-2.5">Group 1: <span class="text-white font-bold">x + 5</span></div>
-            <div class="bg-sky-500/20 border border-sky-400/40 rounded-lg p-2.5">Group 2: <span class="text-white font-bold">x + 5</span></div>
-          </div>
-          <p class="text-xs text-slate-300 mt-2.5">Combined total: <span class="text-emerald-400 font-mono font-bold">2x + 10</span> (not 2x + 5!)</p>`,
-        explainQuestion: "In one sentence, explain why 2(x + 5) equals 2x + 10 instead of 2x + 5:",
-        sampleExplanation: "The 2 multiplies the entire group inside the parentheses, so both x and 5 must be multiplied by 2.",
-        keywords: ["both", "every", "all", "group", "parenthes", "distribute", "inside", "multipl", "term", "twice"],
-        explainHint: "Hint: Mention that the 2 must multiply every term inside the parentheses (both x and 5).",
-        transferPrompt: 'Another student simplifies <span class="font-mono text-white">3(y + 4) = 3y + 4</span>. What is the exact flaw?',
-        transferOptions: [
-          { text: "A. They added 3 and y instead of multiplying.", correct: false },
-          { text: "B. They forgot to distribute the 3 to the 4, so it should be 3y + 12.", correct: true },
-          { text: "C. You cannot multiply a number by a variable.", correct: false }
-        ]
-      },
-      {
-        id: 2,
-        short: "3. Coding",
-        topic: "Coding • Off-by-One Loop",
-        misconception: "Starting an array loop at index 1 instead of index 0",
-        prompt: 'A student wrote code to sum <span class="font-mono text-white font-semibold">nums = [10, 20, 30]</span>. <span class="text-emerald-400">Click the line where the bug occurs.</span>',
-        steps: [
-          { label: "Line 1", text: "let sum = 0;", hint: "Initializing sum to 0 is completely fine." },
-          { label: "Line 2", text: "for (let i = 1; i < nums.length; i++)", correct: true },
-          { label: "Line 3", text: "  sum += nums[i]; // returns 50 instead of 60", hint: "Line 3 adds whatever index i points to—look at where i starts." }
-        ],
-        visualHTML: `
-          <p class="text-xs uppercase tracking-wider text-amber-400 font-semibold mb-3">Visual Check: Array Index Trace</p>
-          <div class="grid grid-cols-3 gap-2 text-center font-mono text-xs">
-            <div class="bg-rose-500/20 border border-rose-500/50 rounded-lg p-2.5"><div class="text-rose-300">index 0</div><div class="text-white text-base font-bold">10</div><div class="text-[10px] text-rose-300">SKIPPED!</div></div>
-            <div class="bg-emerald-500/15 border border-emerald-500/40 rounded-lg p-2.5"><div class="text-emerald-300">index 1</div><div class="text-white text-base font-bold">20</div><div class="text-[10px] text-emerald-300">counted</div></div>
-            <div class="bg-emerald-500/15 border border-emerald-500/40 rounded-lg p-2.5"><div class="text-emerald-300">index 2</div><div class="text-white text-base font-bold">30</div><div class="text-[10px] text-emerald-300">counted</div></div>
-          </div>`,
-        explainQuestion: "In one sentence, explain why the loop returned 50 instead of 60:",
-        sampleExplanation: "Arrays start at index 0, so starting the loop at i = 1 skips the first element (10).",
-        keywords: ["0", "zero", "first", "skip", "index", "start", "10", "element"],
-        explainHint: "Hint: Mention that arrays are 0-indexed, so starting at 1 skips the first element.",
-        transferPrompt: 'A student loops over <span class="font-mono text-white">scores = [100, 80, 90]</span> using <span class="font-mono text-white">for (let i = 1; i < scores.length; i++)</span>. What happens?',
-        transferOptions: [
-          { text: "A. The loop crashes immediately.", correct: false },
-          { text: "B. It skips 100 at index 0 and only processes 80 and 90.", correct: true },
-          { text: "C. It skips 90 at the end of the array.", correct: false }
-        ]
-      },
-      {
-        id: 3,
-        short: "4. Percentages",
-        topic: "Everyday Math • Percentages",
-        misconception: "Assuming +50% and -50% cancel out on different base values",
-        prompt: 'A $100 jacket rises by 50%, then goes on sale for 50% off. <span class="text-emerald-400">Click the step where the student\'s logic breaks.</span>',
-        steps: [
-          { label: "Step 1", text: "Start at $100. Increase by 50% → $100 + $50 = $150.", hint: "Step 1 is accurate: 50% of $100 is $50." },
-          { label: "Step 2", text: "Then subtract 50%: +50% and -50% cancel out, so back to $100.", correct: true },
-          { label: "Step 3", text: "Conclusion: The final price is $100.", hint: "The conclusion is wrong because of the flawed assumption in Step 2." }
-        ],
-        visualHTML: `
-          <p class="text-xs uppercase tracking-wider text-amber-400 font-semibold mb-3">Visual Check: Changing Base Value</p>
-          <div class="space-y-2 text-xs">
-            <div><div class="flex justify-between mb-1"><span>Original Price</span><span>$100</span></div><div class="w-full bg-slate-700 h-3 rounded"><div class="bg-slate-400 h-3 rounded" style="width:66%"></div></div></div>
-            <div><div class="flex justify-between mb-1"><span>After +50% (of $100)</span><span class="text-sky-400">$150 (+$50)</span></div><div class="w-full bg-slate-700 h-3 rounded"><div class="bg-sky-400 h-3 rounded" style="width:100%"></div></div></div>
-            <div><div class="flex justify-between mb-1"><span>After -50% (of $150)</span><span class="text-rose-400">$75 (-$75, not -$50!)</span></div><div class="w-full bg-slate-700 h-3 rounded"><div class="bg-rose-500 h-3 rounded" style="width:50%"></div></div></div>
-          </div>`,
-        explainQuestion: "In one sentence, explain why +50% and -50% do not cancel out:",
-        sampleExplanation: "The 50% discount is taken from the larger new base of $150 instead of the original $100, so it subtracts more than was added.",
-        keywords: ["base", "150", "larger", "bigger", "different", "new", "more", "75", "original"],
-        explainHint: "Hint: Mention that the second 50% applies to a larger/different base ($150 instead of $100).",
-        transferPrompt: 'A $100 stock drops 20% to $80, then rises 20% the next day. What is its real final price and why?',
-        transferOptions: [
-          { text: "A. $100, because -20% and +20% always cancel out.", correct: false },
-          { text: "B. $96, because the 20% gain is calculated on the smaller base of $80 (+$16).", correct: true },
-          { text: "C. $104, because percentage gains are larger than losses.", correct: false }
-        ]
-      }
-    ];
-
-    let currentLevel = 0;
-    const mastered = new Set();
-
-    function renderTabs() {
-      const container = document.getElementById('level-tabs');
-      container.innerHTML = LEVELS.map((lvl, idx) => {
-        const isDone = mastered.has(idx);
-        const isActive = idx === currentLevel && document.getElementById('report-view').classList.contains('hidden');
-        return `<button onclick="loadLevel(${idx})" class="px-2.5 py-2 rounded-xl text-xs font-medium border transition truncate ${
-          isActive
-            ? 'bg-emerald-500/20 border-emerald-400 text-emerald-300'
-            : isDone
-              ? 'bg-slate-800/80 border-emerald-500/40 text-emerald-400'
-              : 'bg-slate-800/40 border-slate-700 text-slate-400 hover:text-slate-200'
-        }">${isDone ? '✓ ' : ''}${lvl.short}</button>`;
-      }).join('');
-      document.getElementById('score-badge').textContent = `Mastered: ${mastered.size} / ${LEVELS.length}`;
-    }
-
-    function loadLevel(idx) {
-      currentLevel = idx;
-      const lvl = LEVELS[idx];
-      document.getElementById('report-view').classList.add('hidden');
-      document.getElementById('game-view').classList.remove('hidden');
-
-      ['stage-1', 'stage-2', 'stage-3', 'stage-level-done'].forEach(id => document.getElementById(id).classList.add('hidden'));
-      document.getElementById('stage-1').classList.remove('hidden');
-      document.getElementById('progress-bar').style.width = '33%';
-      document.getElementById('level-topic').textContent = lvl.topic;
-      document.getElementById('stage-label').textContent = 'Stage 1 of 3 • Spot the Flaw';
-
-      // Stage 1
-      document.getElementById('s1-prompt').innerHTML = lvl.prompt;
-      document.getElementById('s1-feedback').textContent = '';
-      document.getElementById('s1-steps').innerHTML = lvl.steps.map((s, i) => `
-        <button onclick="checkStep(${i})" class="w-full text-left p-3.5 rounded-xl bg-slate-800/70 hover:bg-slate-800 border border-slate-700 transition">
-          <span class="text-xs text-slate-400 block">${s.label}</span>
-          <span class="font-mono text-sm md:text-base text-white">${s.text}</span>
-        </button>`).join('');
-
-      // Stage 2
-      document.getElementById('s2-visual').innerHTML = lvl.visualHTML;
-      document.getElementById('s2-question').textContent = lvl.explainQuestion;
-      document.getElementById('s2-input').value = '';
-      document.getElementById('s2-feedback').textContent = '';
-
-      // Stage 3
-      document.getElementById('s3-prompt').innerHTML = lvl.transferPrompt;
-      document.getElementById('s3-feedback').textContent = '';
-      document.getElementById('s3-options').innerHTML = lvl.transferOptions.map((opt, i) => `
-        <button onclick="checkTransfer(${opt.correct})" class="w-full text-left p-3.5 rounded-xl bg-slate-800/70 hover:bg-slate-800 border border-slate-700 transition text-sm">
-          ${opt.text}
-        </button>`).join('');
-
-      renderTabs();
-    }
-
-    function checkStep(stepIdx) {
-      const step = LEVELS[currentLevel].steps[stepIdx];
-      const fb = document.getElementById('s1-feedback');
-      if (step.correct) {
-        fb.className = 'text-sm text-emerald-400';
-        fb.textContent = 'Spot on! That is where the reasoning breaks. Loading visual check...';
-        setTimeout(() => {
-          document.getElementById('stage-1').classList.add('hidden');
-          document.getElementById('stage-2').classList.remove('hidden');
-          document.getElementById('progress-bar').style.width = '66%';
-          document.getElementById('stage-label').textContent = 'Stage 2 of 3 • Explain Why';
-        }, 650);
-      } else {
-        fb.className = 'text-sm text-amber-400';
-        fb.textContent = step.hint;
-      }
-    }
-
-    function fillSample() {
-      document.getElementById('s2-input').value = LEVELS[currentLevel].sampleExplanation;
-    }
-
-    function checkExplanation() {
-      const lvl = LEVELS[currentLevel];
-      const text = document.getElementById('s2-input').value.toLowerCase();
-      const fb = document.getElementById('s2-feedback');
-      const matches = lvl.keywords.filter(k => text.includes(k)).length;
-
-      if (text.trim().length < 15) {
-        fb.className = 'text-sm text-amber-400';
-        fb.textContent = 'Write a full sentence explaining the misconception.';
-      } else if (matches >= 2) {
-        fb.className = 'text-sm text-emerald-400';
-        fb.textContent = 'Strong explanation! Now prove it on a brand-new problem without hints.';
-        setTimeout(() => {
-          document.getElementById('stage-2').classList.add('hidden');
-          document.getElementById('stage-3').classList.remove('hidden');
-          document.getElementById('progress-bar').style.width = '90%';
-          document.getElementById('stage-label').textContent = 'Stage 3 of 3 • Transfer Challenge';
-        }, 700);
-      } else {
-        fb.className = 'text-sm text-amber-400';
-        fb.textContent = lvl.explainHint;
-      }
-    }
-
-    function checkTransfer(isCorrect) {
-      const fb = document.getElementById('s3-feedback');
-      if (isCorrect) {
-        mastered.add(currentLevel);
-        renderTabs();
-        document.getElementById('stage-3').classList.add('hidden');
-        document.getElementById('stage-level-done').classList.remove('hidden');
-        document.getElementById('progress-bar').style.width = '100%';
-        document.getElementById('stage-label').textContent = 'Completed';
-        document.getElementById('done-title').textContent = `${LEVELS[currentLevel].short} Mastered!`;
-        document.getElementById('done-summary').textContent = `Misconception debugged: ${LEVELS[currentLevel].misconception}.`;
-        document.getElementById('next-btn').textContent = mastered.size === LEVELS.length ? 'View Mastery Report →' : 'Next Level →';
-      } else {
-        fb.className = 'text-sm text-rose-400';
-        fb.textContent = 'Not quite—apply the exact reasoning you just explained in Stage 2.';
-      }
-    }
-
-    function goNextLevel() {
-      if (mastered.size === LEVELS.length) {
-        showReport();
-      } else {
-        const nextIdx = LEVELS.findIndex((_, i) => !mastered.has(i));
-        loadLevel(nextIdx !== -1 ? nextIdx : 0);
-      }
-    }
-
-    function showReport() {
-      document.getElementById('game-view').classList.add('hidden');
-      document.getElementById('report-view').classList.remove('hidden');
-      document.getElementById('report-list').innerHTML = LEVELS.map(lvl => `
-        <div class="p-3.5 rounded-xl bg-slate-800/70 border border-emerald-500/30 flex items-start gap-3">
-          <span class="text-emerald-400 font-bold">✓</span>
-          <div>
-            <div class="text-sm font-semibold text-white">${lvl.topic}</div>
-            <div class="text-xs text-slate-300 mt-0.5">${lvl.misconception}</div>
-          </div>
-        </div>`).join('');
-      renderTabs();
-    }
-
-    function resetAll() {
-      mastered.clear();
-      loadLevel(0);
-    }
-
-    loadLevel(0);
-  </script>
+  <script src="app.js"></script>
 </body>
 </html>
