@@ -1019,7 +1019,28 @@ function pqSkip() {
   pqNext();
 }
 
-// Wrap existing functions so Practice integrates with the rest of the app
+// ---------- Category-based Practice Arcade ----------
+let pqCat = null;
+const PQ_CATS = ['Fractions', 'Algebra', 'Coding', 'Percentages', 'Everyday Logic'];
+const PQ_ICONS = { 'Fractions': '➗', 'Algebra': '🔤', 'Coding': '💻', 'Percentages': '％', 'Everyday Logic': '🧠' };
+
+startPractice = function (cat) {
+  cat = cat || pqCat || PQ_CATS[0];
+  pqCat = cat;
+  ensurePracticeContainer();
+  practiceActive = true;
+  currentLevel = -1;
+  ['stage-1', 'stage-2', 'stage-3', 'stage-done', 'predict-flow'].forEach(id => {
+    const e = document.getElementById(id);
+    if (e) e.classList.add('hidden');
+  });
+  document.getElementById('practice-flow').classList.remove('hidden');
+  pq = { bank: shuffle(buildQuestionBank().filter(q => q.cat === cat)), i: 0, results: [] };
+  pqResetQuestion();
+  renderTabs();
+  renderPractice();
+};
+
 const _loadLevel = loadLevel;
 loadLevel = function (idx) {
   practiceActive = false;
@@ -1027,12 +1048,25 @@ loadLevel = function (idx) {
   if (p) p.classList.add('hidden');
   _loadLevel(idx);
 };
+
 const _renderTabs = renderTabs;
 renderTabs = function () {
   _renderTabs();
+  const counts = {};
+  buildQuestionBank().forEach(q => { counts[q.cat] = (counts[q.cat] || 0) + 1; });
   document.getElementById('level-tabs').insertAdjacentHTML('beforeend', `
-    <button onclick="startPractice()" class="col-span-2 sm:col-span-4 px-2.5 py-2.5 rounded-xl text-xs font-semibold border transition ${
-      practiceActive ? 'bg-indigo-500/25 border-indigo-400 text-indigo-200' : 'bg-indigo-500/10 border-indigo-500/40 text-indigo-300 hover:bg-indigo-500/20'}">
-      🎯 Practice Arcade • 100 Questions</button>`);
+    <div class="col-span-2 sm:col-span-4 mt-2 pt-3 border-t border-slate-800">
+      <p class="text-[11px] uppercase tracking-wider text-indigo-300 font-semibold mb-2">🎯 Practice Arcade • 100 Questions</p>
+      <div class="grid grid-cols-2 sm:grid-cols-5 gap-2">
+        ${PQ_CATS.map(c => {
+          const active = practiceActive && pqCat === c;
+          return `<button onclick="startPractice('${c}')" class="px-2 py-2.5 rounded-xl text-xs font-medium border transition ${
+            active ? 'bg-indigo-500/25 border-indigo-400 text-indigo-200'
+                   : 'bg-indigo-500/10 border-indigo-500/30 text-indigo-300 hover:bg-indigo-500/20'}">
+            <span class="block text-base leading-none mb-1">${PQ_ICONS[c]}</span>${c}
+            <span class="block text-[10px] text-slate-400 mt-0.5">${counts[c] || 0} questions</span></button>`;
+        }).join('')}
+      </div>
+    </div>`);
 };
 renderTabs();
