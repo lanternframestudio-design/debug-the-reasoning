@@ -1,3 +1,5 @@
+// ================= Debug the Reasoning — app.js (unified subjects) =================
+
 // ---------- Helpers ----------
 function esc(s) {
   return String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;').replace(/'/g, '&#39;');
@@ -10,6 +12,10 @@ function shuffle(arr) {
   }
   return a;
 }
+function gcd(a, b) { return b === 0 ? a : gcd(b, a % b); }
+function lcm(a, b) { return (a * b) / gcd(a, b); }
+function fmtNum(n) { return parseFloat(Number(n).toFixed(2)).toString(); }
+function fracStr(n, d) { const g = gcd(n, d); return `${n / g}/${d / g}`; }
 
 // ---------- Web Audio (no external files) ----------
 let soundOn = true;
@@ -45,11 +51,10 @@ function toggleSound() {
   document.getElementById('sound-btn').textContent = soundOn ? '🔊' : '🔇';
 }
 
-// ---------- Levels ----------
+// ---------- Subject lessons (one per subject) ----------
 const BUILTIN_LEVELS = [
   {
-    id: 0,
-    type: 'predict',
+    id: 0, cat: 'Fractions', type: 'predict',
     short: "1. Fractions",
     topic: "Math • Fractions (Predict → Test → Revise)",
     misconception: "Adding denominators directly across different-sized pieces",
@@ -62,7 +67,7 @@ const BUILTIN_LEVELS = [
     ]
   },
   {
-    id: 1,
+    id: 1, cat: 'Algebra',
     short: "2. Algebra",
     topic: "Algebra • Distribution",
     misconception: "Multiplying only the first term inside parentheses",
@@ -88,7 +93,7 @@ const BUILTIN_LEVELS = [
     ]
   },
   {
-    id: 2,
+    id: 2, cat: 'Coding',
     short: "3. Coding",
     topic: "Coding • Off-by-One Loop",
     misconception: "Starting an array loop at index 1 instead of index 0",
@@ -114,7 +119,7 @@ const BUILTIN_LEVELS = [
     ]
   },
   {
-    id: 3,
+    id: 3, cat: 'Percentages',
     short: "4. Percentages",
     topic: "Everyday Math • Percentages",
     misconception: "Assuming +50% and -50% cancel out on different base values",
@@ -138,6 +143,32 @@ const BUILTIN_LEVELS = [
       { text: "B. $96, because the 20% gain is calculated on the smaller base of $80 (+$16).", correct: true },
       { text: "C. $104, because percentage gains are larger than losses.", correct: false }
     ]
+  },
+  {
+    id: 4, cat: 'Everyday Logic',
+    short: "5. Everyday Logic",
+    topic: "Everyday Logic • Average Speed",
+    misconception: "Averaging two speeds instead of using total distance ÷ total time",
+    prompt: 'A car drives 120 km at 60 km/h, then returns 120 km at 40 km/h. <span class="text-emerald-400">Click the first step where the reasoning breaks.</span>',
+    steps: [
+      { label: "Step 1", text: "Out: 60 km/h. Back: 40 km/h", hint: "Step 1 just states the facts. Look at how the student combines them." },
+      { label: "Step 2", text: "Average speed = (60 + 40) / 2 = 50 km/h", correct: true },
+      { label: "Step 3", text: "Answer: 50 km/h", hint: "That answer is wrong, but the mistake started one step earlier." }
+    ],
+    sandboxType: "speed",
+    explainQuestion: "Explain why the average speed is not simply 50 km/h:",
+    sampleExplanation: "Average speed is total distance divided by total time. The slower return leg takes more time, so it counts for more and the true average is 48 km/h.",
+    rubric: [
+      { name: "Total Time", words: ["time", "hour", "longer", "takes"], socratic: "How long does each leg take? Which leg takes longer?" },
+      { name: "Definition", words: ["total distance", "divided", "distance", "÷"], socratic: "What is average speed: what divided by what?" },
+      { name: "Result", words: ["48", "less", "lower", "smaller", "slower"], socratic: "Is the true average closer to the faster or the slower speed?" }
+    ],
+    transferPrompt: 'A cyclist rides 30 km uphill at 10 km/h and returns 30 km downhill at 30 km/h. What is the average speed?',
+    transferOptions: [
+      { text: "A. 20 km/h, because (10 + 30) / 2 = 20.", correct: false },
+      { text: "B. 15 km/h, because total distance 60 km ÷ total time 4 h = 15 km/h.", correct: true },
+      { text: "C. 30 km/h, because the downhill leg is faster.", correct: false }
+    ]
   }
 ];
 
@@ -146,6 +177,8 @@ let currentLevel = 0;
 const mastered = new Set();
 let xp = 0, streak = 0, bestStreak = 0;
 const stats = { diagRight: 0, diagTotal: 0, expRight: 0, expTotal: 0, transRight: 0, transTotal: 0 };
+let practiceActive = false;
+let pq = null;
 
 // ---------- Navigation & badges ----------
 function switchView(view) {
@@ -164,7 +197,7 @@ function updateHeaderBadges() {
   document.getElementById('streak-badge').textContent = `🔥 ${streak} Streak`;
 }
 
-// ---------- Sandboxes for levels 2-4 ----------
+// ---------- Sandboxes ----------
 let codeStepIdx = -1;
 let codeStartIndex = 1;
 
@@ -202,6 +235,15 @@ function renderSandbox(type) {
       <input type="range" min="10" max="90" step="10" value="50" oninput="updatePct(this.value)" class="w-full accent-emerald-400 mb-3" />
       <div id="pct-display" class="space-y-2 text-xs"></div>`;
     updatePct(50);
+  } else if (type === 'speed') {
+    box.innerHTML = `
+      <div class="flex items-center justify-between mb-2">
+        <span class="text-xs uppercase tracking-wider text-amber-400 font-semibold">Interactive Sandbox: Change the Return Speed</span>
+        <span id="spd-val" class="font-mono text-xs text-sky-400 font-bold">Back: 40 km/h</span>
+      </div>
+      <input type="range" min="10" max="120" step="5" value="40" oninput="updateSpeed(this.value)" class="w-full accent-emerald-400 mb-3" />
+      <div id="spd-display" class="grid grid-cols-3 gap-2 text-center font-mono text-xs"></div>`;
+    updateSpeed(40);
   } else {
     box.innerHTML = `<p class="text-xs text-emerald-300 font-semibold">Custom Puzzle Mode • Explain the broken step clearly to finish the level.</p>`;
   }
@@ -254,8 +296,19 @@ function updatePct(p) {
     <div class="w-full bg-slate-800 h-3.5 rounded overflow-hidden"><div class="bg-rose-500 h-3.5 transition-all" style="width:${afterDown}%"></div></div>
     <p class="text-slate-400">You always lose $${(100 - afterDown).toFixed(0)} because the -${p}% applies to the larger $${afterUp.toFixed(0)} base.</p>`;
 }
+function updateSpeed(v) {
+  v = Number(v);
+  document.getElementById('spd-val').textContent = `Back: ${v} km/h`;
+  const total = 2 + 120 / v;
+  const trueAvg = 240 / total;
+  const naive = (60 + v) / 2;
+  document.getElementById('spd-display').innerHTML = `
+    <div class="bg-rose-500/15 border border-rose-500/40 rounded-lg p-2.5"><div class="text-slate-400">Student: (60 + ${v}) / 2</div><div class="text-lg font-bold text-rose-300">${naive.toFixed(1)}</div></div>
+    <div class="bg-emerald-500/15 border border-emerald-500/40 rounded-lg p-2.5"><div class="text-slate-400">240 km ÷ ${total.toFixed(1)} h</div><div class="text-lg font-bold text-emerald-300">${trueAvg.toFixed(1)}</div></div>
+    <div class="bg-slate-800 border border-slate-700 rounded-lg p-2.5"><div class="text-slate-400">Student is off by</div><div class="text-lg font-bold text-amber-300">${(naive - trueAvg).toFixed(1)}</div></div>`;
+}
 
-// ---------- Predict → Test → Revise (Fractions level) ----------
+// ---------- Fractions lesson: Predict → Test → Revise ----------
 let pf = {};
 function pfReset() {
   pf = { phase: 0, prediction: null, revised: null, c3: new Set(), c4: new Set(), tested: false, firstTry: null, attempts: 0 };
@@ -277,7 +330,7 @@ function pfFeedback(msg, cls) {
 }
 function pfSetStage() {
   document.getElementById('progress-bar').style.width = `${Math.round(((pf.phase + 1) / PF_LABELS.length) * 100)}%`;
-  document.getElementById('stage-label').textContent = `Step ${pf.phase + 1} of ${PF_LABELS.length} • ${PF_LABELS[pf.phase]}`;
+  document.getElementById('stage-label').textContent = `Lesson • Step ${pf.phase + 1} of ${PF_LABELS.length} • ${PF_LABELS[pf.phase]}`;
 }
 function renderCells(key, colorClass) {
   const set = pf[key];
@@ -350,7 +403,7 @@ function renderPredict() {
     const changed = pf.revised !== pf.prediction;
     body = `<div class="text-center mb-4">
         <div class="text-3xl mb-1">📋</div>
-        <h2 class="text-xl font-bold text-white">Session Summary</h2>
+        <h2 class="text-xl font-bold text-white">Lesson Summary</h2>
       </div>
       <div class="space-y-2 text-sm mb-5">
         <div class="p-3 rounded-xl bg-slate-950 border border-slate-800 flex justify-between"><span class="text-slate-400">First prediction</span><span class="text-white font-semibold">${verdictText(pf.prediction)}</span></div>
@@ -358,7 +411,7 @@ function renderPredict() {
         <div class="p-3 rounded-xl bg-slate-950 border border-slate-800 flex justify-between"><span class="text-slate-400">Fresh problem 1/2 + 1/5</span><span class="text-white font-semibold">${pf.firstTry ? 'Correct on first try' : 'Solved after ' + pf.attempts + ' attempts'}</span></div>
       </div>
       <div class="text-center">
-        <button onclick="goNextLevel()" class="px-5 py-2.5 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-semibold text-sm transition">${mastered.size === LEVELS.length ? 'View Reasoning Analytics →' : 'Next Level →'}</button>
+        <button onclick="startPractice('Fractions')" class="px-5 py-2.5 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-semibold text-sm transition">Continue to Practice (${bankFor('Fractions').length} questions) →</button>
       </div>`;
   }
   el.innerHTML = body;
@@ -466,7 +519,7 @@ function pfSolve() {
   }
 }
 
-// ---------- Standard game flow (levels 2-4 and custom) ----------
+// ---------- Tabs, subject bar, lesson flow ----------
 function renderTabs() {
   document.getElementById('level-tabs').innerHTML = LEVELS.map((lvl, idx) => {
     const isDone = mastered.has(idx);
@@ -477,12 +530,43 @@ function renderTabs() {
       : 'bg-slate-800/40 border-slate-700 text-slate-400 hover:text-slate-200'
     }">${isDone ? '✓ ' : ''}${lvl.short}</button>`;
   }).join('');
+  renderSubjectBar();
+}
+
+function renderSubjectBar() {
+  let bar = document.getElementById('subject-bar');
+  if (!bar) {
+    bar = document.createElement('div');
+    bar.id = 'subject-bar';
+    document.getElementById('level-tabs').insertAdjacentElement('afterend', bar);
+  }
+  const lvl = LEVELS[currentLevel];
+  if (!lvl || !lvl.cat) { bar.className = ''; bar.innerHTML = ''; return; }
+  const n = bankFor(lvl.cat).length;
+  const on = 'bg-indigo-500/25 border-indigo-400 text-indigo-100';
+  const off = 'bg-slate-900 border-slate-700 text-slate-400 hover:text-slate-200';
+  bar.className = 'flex gap-2 mb-5 text-xs';
+  bar.innerHTML = `
+    <button onclick="loadLevel(${currentLevel})" class="flex-1 py-2 rounded-xl border font-semibold transition ${practiceActive ? off : on}">📘 Lesson</button>
+    <button onclick="openPractice('${lvl.cat}')" class="flex-1 py-2 rounded-xl border font-semibold transition ${practiceActive ? on : off}">🎯 Practice (${n} questions)</button>`;
+}
+
+function ensurePracticeContainer() {
+  if (!document.getElementById('practice-flow')) {
+    const d = document.createElement('div');
+    d.id = 'practice-flow';
+    d.className = 'hidden';
+    document.getElementById('view-play').appendChild(d);
+  }
 }
 
 function loadLevel(idx) {
   currentLevel = idx;
+  practiceActive = false;
   const lvl = LEVELS[idx];
   ensurePredictContainer();
+  ensurePracticeContainer();
+  document.getElementById('practice-flow').classList.add('hidden');
   ['stage-1', 'stage-2', 'stage-3', 'stage-done'].forEach(id => document.getElementById(id).classList.add('hidden'));
   document.getElementById('level-topic').innerHTML = lvl.topic;
 
@@ -498,7 +582,7 @@ function loadLevel(idx) {
 
   document.getElementById('stage-1').classList.remove('hidden');
   document.getElementById('progress-bar').style.width = '33%';
-  document.getElementById('stage-label').textContent = 'Stage 1 of 3 • Spot the Flaw';
+  document.getElementById('stage-label').textContent = 'Lesson • Stage 1 of 3 • Spot the Flaw';
   document.getElementById('s1-prompt').innerHTML = lvl.prompt;
   document.getElementById('s1-feedback').textContent = '';
   document.getElementById('s1-steps').innerHTML = lvl.steps.map((s, i) => `
@@ -538,7 +622,7 @@ function checkStep(stepIdx) {
       document.getElementById('stage-1').classList.add('hidden');
       document.getElementById('stage-2').classList.remove('hidden');
       document.getElementById('progress-bar').style.width = '66%';
-      document.getElementById('stage-label').textContent = 'Stage 2 of 3 • Sandbox & Rubric Coach';
+      document.getElementById('stage-label').textContent = 'Lesson • Stage 2 of 3 • Sandbox & Rubric Coach';
     }, 650);
   } else {
     resetStreak();
@@ -550,7 +634,7 @@ function checkStep(stepIdx) {
 
 function liveRubricCheck() {
   const lvl = LEVELS[currentLevel];
-  if (!lvl.rubric) return;
+  if (!lvl || !lvl.rubric) return;
   const text = document.getElementById('s2-input').value.toLowerCase();
   document.getElementById('s2-rubric-pills').innerHTML = lvl.rubric.map(r => {
     const hit = r.words.some(w => text.includes(w));
@@ -563,16 +647,19 @@ function fillSample() {
 }
 
 function finishLevel() {
+  const lvl = LEVELS[currentLevel];
   mastered.add(currentLevel);
   renderTabs();
   document.getElementById('stage-2').classList.add('hidden');
   document.getElementById('stage-3').classList.add('hidden');
   document.getElementById('stage-done').classList.remove('hidden');
   document.getElementById('progress-bar').style.width = '100%';
-  document.getElementById('stage-label').textContent = 'Completed';
-  document.getElementById('done-title').textContent = `${LEVELS[currentLevel].short} Complete!`;
-  document.getElementById('done-summary').innerHTML = `Misconception debugged: ${LEVELS[currentLevel].misconception}.`;
-  document.getElementById('next-btn').textContent = mastered.size === LEVELS.length ? 'View Reasoning Analytics →' : 'Next Level →';
+  document.getElementById('stage-label').textContent = 'Lesson complete';
+  document.getElementById('done-title').textContent = `${lvl.short} Lesson Complete!`;
+  document.getElementById('done-summary').innerHTML = `Misconception debugged: ${lvl.misconception}.`;
+  document.getElementById('next-btn').textContent = lvl.cat
+    ? `Continue to Practice (${bankFor(lvl.cat).length} questions) →`
+    : 'Back to Subjects →';
 }
 
 function checkExplanation() {
@@ -600,7 +687,7 @@ function checkExplanation() {
       document.getElementById('stage-2').classList.add('hidden');
       document.getElementById('stage-3').classList.remove('hidden');
       document.getElementById('progress-bar').style.width = '90%';
-      document.getElementById('stage-label').textContent = 'Stage 3 of 3 • Transfer Challenge';
+      document.getElementById('stage-label').textContent = 'Lesson • Stage 3 of 3 • Transfer Challenge';
     }, 750);
   } else {
     resetStreak();
@@ -618,7 +705,6 @@ function checkTransfer(isCorrect) {
     addXP(50);
     playTone('good');
     finishLevel();
-    document.getElementById('stage-label').textContent = 'Completed (+50 XP)';
   } else {
     resetStreak();
     playTone('bad');
@@ -628,129 +714,18 @@ function checkTransfer(isCorrect) {
 }
 
 function goNextLevel() {
-  if (mastered.size === LEVELS.length) {
-    switchView('analytics');
-  } else {
-    const nextIdx = LEVELS.findIndex((_, i) => !mastered.has(i));
-    loadLevel(nextIdx !== -1 ? nextIdx : 0);
-  }
+  const lvl = LEVELS[currentLevel];
+  if (lvl && lvl.cat) startPractice(lvl.cat);
+  else loadLevel(0);
 }
 
-// ---------- Create Studio (safe, shareable URL) ----------
-function createAndPlayCustom() {
-  const bugIdx = Number(document.getElementById('c-bug-idx').value);
-  const kws = document.getElementById('c-keywords').value.split(',').map(s => s.trim().toLowerCase()).filter(Boolean);
-  const customData = {
-    topic: document.getElementById('c-topic').value || 'Custom Puzzle',
-    prompt: document.getElementById('c-prompt').value,
-    steps: ['c-step1', 'c-step2', 'c-step3'].map((id, i) => ({ text: document.getElementById(id).value, correct: bugIdx === i })),
-    explainQuestion: document.getElementById('c-explain-q').value,
-    keywords: kws.length ? kws : ['because', 'reason']
-  };
-  const encoded = btoa(unescape(encodeURIComponent(JSON.stringify(customData))));
-  document.getElementById('c-share-url').value = `${location.origin}${location.pathname}#custom=${encoded}`;
-  document.getElementById('c-share-box').classList.remove('hidden');
-  addCustomLevelToGame(customData);
-  switchView('play');
-  loadLevel(LEVELS.length - 1);
-}
-
-function addCustomLevelToGame(data) {
-  const steps = (Array.isArray(data.steps) ? data.steps : []).slice(0, 3).map((s, i) => ({
-    label: `Step ${i + 1}`,
-    text: esc(String(s.text || '').slice(0, 200)),
-    correct: !!s.correct,
-    hint: 'Look closely at the other steps.'
-  }));
-  if (steps.length < 3 || steps.filter(s => s.correct).length !== 1) throw new Error('Invalid puzzle');
-  const kws = (Array.isArray(data.keywords) ? data.keywords : []).slice(0, 10).map(k => String(k).toLowerCase().slice(0, 30)).filter(Boolean);
-  if (!kws.length) kws.push('because');
-  const half = Math.ceil(kws.length / 2);
-  const first = kws.slice(0, half);
-  const rest = kws.slice(half).length ? kws.slice(half) : first;
-  const topic = esc(String(data.topic || 'Custom Puzzle').slice(0, 80));
-
-  const customLvl = {
-    id: LEVELS.length,
-    short: '★ Custom',
-    topic,
-    misconception: `Custom challenge: ${topic}`,
-    prompt: esc(String(data.prompt || '').slice(0, 300)),
-    steps,
-    sandboxType: 'custom',
-    noTransfer: true,
-    explainQuestion: esc(String(data.explainQuestion || 'Explain the flaw:').slice(0, 300)),
-    sampleExplanation: `This reasoning breaks because of ${kws.slice(0, 3).join(', ')}.`,
-    rubric: [
-      { name: 'Key Concept 1', words: first, socratic: `Try mentioning concepts like: ${first.slice(0, 2).join(', ')}.` },
-      { name: 'Key Concept 2', words: rest, socratic: `Also explain how ${rest.slice(0, 2).join(' or ')} affects the result.` }
-    ]
-  };
-  if (LEVELS.length > BUILTIN_LEVELS.length) {
-    mastered.delete(LEVELS.length - 1);
-    LEVELS.pop();
-  }
-  LEVELS.push(customLvl);
-}
-
-// ---------- Analytics ----------
-function pct(right, total) { return total === 0 ? 0 : Math.round((right / total) * 100); }
-
-function updateAnalytics() {
-  document.getElementById('stat-mastered').textContent = `${mastered.size} / ${LEVELS.length}`;
-  document.getElementById('stat-xp').textContent = xp;
-  document.getElementById('stat-streak').textContent = bestStreak;
-  const d = pct(stats.diagRight, stats.diagTotal);
-  const e = pct(stats.expRight, stats.expTotal);
-  const t = pct(stats.transRight, stats.transTotal);
-  document.getElementById('pct-diagnosis').textContent = `${d}%`;
-  document.getElementById('bar-diagnosis').style.width = `${d}%`;
-  document.getElementById('pct-explanation').textContent = `${e}%`;
-  document.getElementById('bar-explanation').style.width = `${e}%`;
-  document.getElementById('pct-transfer').textContent = `${t}%`;
-  document.getElementById('bar-transfer').style.width = `${t}%`;
-  document.getElementById('analytics-list').innerHTML = LEVELS.map((lvl, i) => `
-    <div class="p-3 rounded-xl border flex items-center justify-between text-xs ${mastered.has(i) ? 'bg-emerald-500/10 border-emerald-500/30 text-emerald-200' : 'bg-slate-950 border-slate-800 text-slate-500'}">
-      <div><span class="font-semibold">${lvl.short}</span>: ${lvl.misconception}</div>
-      <span>${mastered.has(i) ? '✓ Completed' : 'Pending'}</span>
-    </div>`).join('');
-}
-
-function resetAll() {
-  mastered.clear();
-  LEVELS = [...BUILTIN_LEVELS];
-  xp = 0; streak = 0; bestStreak = 0;
-  Object.keys(stats).forEach(k => stats[k] = 0);
-  updateHeaderBadges();
-  switchView('play');
-  loadLevel(0);
-}
-
-// ---------- Boot ----------
-if (location.hash.startsWith('#custom=')) {
-  try {
-    const parsed = JSON.parse(decodeURIComponent(escape(atob(location.hash.slice(8)))));
-    addCustomLevelToGame(parsed);
-    loadLevel(LEVELS.length - 1);
-  } catch (e) {
-    loadLevel(0);
-  }
-} else {
-  loadLevel(0);
-}
-
-// ================= PRACTICE ARCADE (100 QUESTIONS) =================
-function gcd(a, b) { return b === 0 ? a : gcd(b, a % b); }
-function lcm(a, b) { return (a * b) / gcd(a, b); }
-function fmtNum(n) { return parseFloat(Number(n).toFixed(2)).toString(); }
-function fracStr(n, d) { const g = gcd(n, d); return `${n / g}/${d / g}`; }
-
+// ---------- Practice questions (inside each subject) ----------
 function buildQuestionBank() {
   const bank = [];
   const add = (cat, prompt, steps, mono, right, wrongs, fix) =>
     bank.push({ cat, prompt, steps, mono, bug: 1, right, wrongs, fix });
 
-  // --- Fractions (20) ---
+  // Fractions (20)
   [[1,3,1,4],[1,2,1,5],[2,3,1,4],[1,2,1,3],[3,4,1,6],[1,5,1,2],[2,5,1,3],[1,4,1,6],[3,5,1,2],[2,7,1,3]].forEach(([a,b,c,d]) => {
     const num = a * d + c * b, den = b * d;
     add('Fractions', `A student solved ${a}/${b} + ${c}/${d}. Which step is the first wrong one?`,
@@ -767,7 +742,7 @@ function buildQuestionBank() {
       `1/${a} is bigger than 1/${b} because ${a} pieces are larger than ${b} pieces.`);
   });
 
-  // --- Algebra (20) ---
+  // Algebra (20)
   [[2,5],[3,4],[4,3],[5,2],[3,7],[6,2],[2,9],[4,6],[7,3],[5,5]].forEach(([a,b]) => {
     add('Algebra', `A student simplifies ${a}(x + ${b}). Which step is the first wrong one?`,
       [`Expression: ${a}(x + ${b})`, `Multiply ${a} by x only: ${a}x + ${b}`, `Plug in x = 1 → ${a}(1) + ${b} = ${a + b}`], false,
@@ -790,7 +765,7 @@ function buildQuestionBank() {
       `(x + ${b})² = x² + ${2 * b}x + ${b * b}. At x = 1 that is ${(1 + b) ** 2}, not ${1 + b * b}.`);
   });
 
-  // --- Coding (20) ---
+  // Coding (20)
   [[4,8,15],[2,4,6,8],[5,10,15],[1,2,3,4,5],[7,3,9]].forEach(arr => {
     const sum = arr.reduce((p, c) => p + c, 0);
     add('Coding', `A student sums nums = [${arr.join(', ')}]. Which line has the bug?`,
@@ -822,7 +797,7 @@ function buildQuestionBank() {
       `Use sum / nums.length = ${sum / arr.length}.`);
   });
 
-  // --- Percentages (20) ---
+  // Percentages (20)
   [10,20,25,30,40,50,60,70,75,80].forEach(p => {
     const up = 100 + p, fin = (up * (100 - p)) / 100;
     add('Percentages', `A $100 item rises ${p}%, then falls ${p}%. Which step is the first wrong one?`,
@@ -840,7 +815,7 @@ function buildQuestionBank() {
       `$100 × ${(100 - d1) / 100} × ${(100 - d2) / 100} = $${fmtNum(fin)}.`);
   });
 
-  // --- Everyday Logic (20) ---
+  // Everyday Logic (20)
   [[60,40],[30,60],[20,30],[10,15],[60,90]].forEach(([v1,v2]) => {
     const d = lcm(v1, v2), t = d / v1 + d / v2, avg = (2 * d) / t;
     add('Everyday Logic', `A trip goes ${d} km at ${v1} km/h and returns ${d} km at ${v2} km/h. Which step is the first wrong one?`,
@@ -879,35 +854,32 @@ function buildQuestionBank() {
   return bank;
 }
 
-let pq = null;
-let practiceActive = false;
-
-function ensurePracticeContainer() {
-  if (!document.getElementById('practice-flow')) {
-    const d = document.createElement('div');
-    d.id = 'practice-flow';
-    d.className = 'hidden';
-    document.getElementById('view-play').appendChild(d);
-  }
-}
-
-function startPractice() {
-  ensurePracticeContainer();
-  practiceActive = true;
-  currentLevel = -1;
-  ['stage-1', 'stage-2', 'stage-3', 'stage-done', 'predict-flow'].forEach(id => {
-    const e = document.getElementById(id);
-    if (e) e.classList.add('hidden');
-  });
-  document.getElementById('practice-flow').classList.remove('hidden');
-  pq = { bank: shuffle(buildQuestionBank()), i: 0, results: [] };
-  pqResetQuestion();
-  renderTabs();
-  renderPractice();
-}
+const QUESTION_BANK = buildQuestionBank();
+function bankFor(cat) { return QUESTION_BANK.filter(q => q.cat === cat); }
+function lessonIndexFor(cat) { return LEVELS.findIndex(l => l.cat === cat); }
 
 function pqResetQuestion() {
   Object.assign(pq, { phase: 1, m1: false, m2: false, c1: false, c2: false, msg: '', msgCls: '', opts: [] });
+}
+function startPractice(cat) {
+  pq = { cat, bank: shuffle(bankFor(cat)), i: 0, results: [] };
+  pqResetQuestion();
+  showPracticeView(cat);
+}
+function openPractice(cat) {
+  if (pq && pq.cat === cat && pq.i < pq.bank.length) showPracticeView(cat);
+  else startPractice(cat);
+}
+function showPracticeView(cat) {
+  ensurePredictContainer();
+  ensurePracticeContainer();
+  practiceActive = true;
+  const li = lessonIndexFor(cat);
+  if (li >= 0) currentLevel = li;
+  ['stage-1', 'stage-2', 'stage-3', 'stage-done', 'predict-flow'].forEach(id => document.getElementById(id).classList.add('hidden'));
+  document.getElementById('practice-flow').classList.remove('hidden');
+  renderTabs();
+  renderPractice();
 }
 
 function renderPractice() {
@@ -916,27 +888,25 @@ function renderPractice() {
 
   if (pq.i >= total) {
     const okCount = pq.results.filter(r => r.ok).length;
-    const cats = {};
-    pq.results.forEach(r => { cats[r.cat] = cats[r.cat] || { ok: 0, n: 0 }; cats[r.cat].n++; if (r.ok) cats[r.cat].ok++; });
     document.getElementById('progress-bar').style.width = '100%';
     document.getElementById('stage-label').textContent = 'Practice complete';
+    const li = lessonIndexFor(pq.cat);
+    const hasNext = li + 1 < BUILTIN_LEVELS.length;
     el.innerHTML = `
-      <div class="text-center mb-4"><div class="text-4xl mb-1">🏁</div>
-        <h2 class="text-xl font-bold text-white">Practice Arcade Complete</h2>
+      <div class="text-center mb-5"><div class="text-4xl mb-1">🏁</div>
+        <h2 class="text-xl font-bold text-white">${esc(pq.cat)} Practice Complete</h2>
         <p class="text-sm text-slate-300 mt-1">First-try accuracy: <span class="text-emerald-300 font-semibold">${okCount} / ${total}</span></p></div>
-      <div class="space-y-2 mb-5 text-sm">${Object.keys(cats).map(c => `
-        <div class="p-3 rounded-xl bg-slate-950 border border-slate-800 flex justify-between"><span class="text-slate-300">${esc(c)}</span><span class="text-white font-semibold">${cats[c].ok} / ${cats[c].n}</span></div>`).join('')}</div>
-      <div class="flex justify-center gap-3">
-        <button onclick="startPractice()" class="px-5 py-2.5 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-semibold text-sm">Play Again</button>
-        <button onclick="switchView('analytics')" class="px-5 py-2.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-white text-sm">View Analytics</button>
+      <div class="flex flex-wrap justify-center gap-3">
+        <button onclick="startPractice('${pq.cat}')" class="px-5 py-2.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-white text-sm">Replay</button>
+        <button onclick="pqNextSubject()" class="px-5 py-2.5 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-semibold text-sm">${hasNext ? 'Next Subject →' : 'View Analytics →'}</button>
       </div>`;
     return;
   }
 
   const q = pq.bank[pq.i];
   document.getElementById('progress-bar').style.width = `${Math.round((pq.i / total) * 100)}%`;
-  document.getElementById('stage-label').textContent = `Question ${pq.i + 1} of ${total}`;
-  document.getElementById('level-topic').textContent = `Practice Arcade • ${q.cat}`;
+  document.getElementById('stage-label').textContent = `Practice • Question ${pq.i + 1} of ${total}`;
+  document.getElementById('level-topic').textContent = `${q.cat} • Practice`;
   const okSoFar = pq.results.filter(r => r.ok).length;
 
   let body = `<div class="flex items-center justify-between mb-3 text-xs">
@@ -1018,55 +988,112 @@ function pqSkip() {
   if (pq.phase !== 3) pq.results.push({ cat: pq.bank[pq.i].cat, ok: false });
   pqNext();
 }
+function pqNextSubject() {
+  const li = lessonIndexFor(pq.cat);
+  if (li + 1 < BUILTIN_LEVELS.length) loadLevel(li + 1);
+  else switchView('analytics');
+}
 
-// ---------- Category-based Practice Arcade ----------
-let pqCat = null;
-const PQ_CATS = ['Fractions', 'Algebra', 'Coding', 'Percentages', 'Everyday Logic'];
-const PQ_ICONS = { 'Fractions': '➗', 'Algebra': '🔤', 'Coding': '💻', 'Percentages': '％', 'Everyday Logic': '🧠' };
+// ---------- Create Studio (safe, shareable URL) ----------
+function createAndPlayCustom() {
+  const bugIdx = Number(document.getElementById('c-bug-idx').value);
+  const kws = document.getElementById('c-keywords').value.split(',').map(s => s.trim().toLowerCase()).filter(Boolean);
+  const customData = {
+    topic: document.getElementById('c-topic').value || 'Custom Puzzle',
+    prompt: document.getElementById('c-prompt').value,
+    steps: ['c-step1', 'c-step2', 'c-step3'].map((id, i) => ({ text: document.getElementById(id).value, correct: bugIdx === i })),
+    explainQuestion: document.getElementById('c-explain-q').value,
+    keywords: kws.length ? kws : ['because', 'reason']
+  };
+  const encoded = btoa(unescape(encodeURIComponent(JSON.stringify(customData))));
+  document.getElementById('c-share-url').value = `${location.origin}${location.pathname}#custom=${encoded}`;
+  document.getElementById('c-share-box').classList.remove('hidden');
+  addCustomLevelToGame(customData);
+  switchView('play');
+  loadLevel(LEVELS.length - 1);
+}
 
-startPractice = function (cat) {
-  cat = cat || pqCat || PQ_CATS[0];
-  pqCat = cat;
-  ensurePracticeContainer();
-  practiceActive = true;
-  currentLevel = -1;
-  ['stage-1', 'stage-2', 'stage-3', 'stage-done', 'predict-flow'].forEach(id => {
-    const e = document.getElementById(id);
-    if (e) e.classList.add('hidden');
-  });
-  document.getElementById('practice-flow').classList.remove('hidden');
-  pq = { bank: shuffle(buildQuestionBank().filter(q => q.cat === cat)), i: 0, results: [] };
-  pqResetQuestion();
-  renderTabs();
-  renderPractice();
-};
+function addCustomLevelToGame(data) {
+  const steps = (Array.isArray(data.steps) ? data.steps : []).slice(0, 3).map((s, i) => ({
+    label: `Step ${i + 1}`,
+    text: esc(String(s.text || '').slice(0, 200)),
+    correct: !!s.correct,
+    hint: 'Look closely at the other steps.'
+  }));
+  if (steps.length < 3 || steps.filter(s => s.correct).length !== 1) throw new Error('Invalid puzzle');
+  const kws = (Array.isArray(data.keywords) ? data.keywords : []).slice(0, 10).map(k => String(k).toLowerCase().slice(0, 30)).filter(Boolean);
+  if (!kws.length) kws.push('because');
+  const half = Math.ceil(kws.length / 2);
+  const first = kws.slice(0, half);
+  const rest = kws.slice(half).length ? kws.slice(half) : first;
+  const topic = esc(String(data.topic || 'Custom Puzzle').slice(0, 80));
 
-const _loadLevel = loadLevel;
-loadLevel = function (idx) {
-  practiceActive = false;
-  const p = document.getElementById('practice-flow');
-  if (p) p.classList.add('hidden');
-  _loadLevel(idx);
-};
+  const customLvl = {
+    id: LEVELS.length,
+    short: '★ Custom',
+    topic,
+    misconception: `Custom challenge: ${topic}`,
+    prompt: esc(String(data.prompt || '').slice(0, 300)),
+    steps,
+    sandboxType: 'custom',
+    noTransfer: true,
+    explainQuestion: esc(String(data.explainQuestion || 'Explain the flaw:').slice(0, 300)),
+    sampleExplanation: `This reasoning breaks because of ${kws.slice(0, 3).join(', ')}.`,
+    rubric: [
+      { name: 'Key Concept 1', words: first, socratic: `Try mentioning concepts like: ${first.slice(0, 2).join(', ')}.` },
+      { name: 'Key Concept 2', words: rest, socratic: `Also explain how ${rest.slice(0, 2).join(' or ')} affects the result.` }
+    ]
+  };
+  if (LEVELS.length > BUILTIN_LEVELS.length) {
+    mastered.delete(LEVELS.length - 1);
+    LEVELS.pop();
+  }
+  LEVELS.push(customLvl);
+}
 
-const _renderTabs = renderTabs;
-renderTabs = function () {
-  _renderTabs();
-  const counts = {};
-  buildQuestionBank().forEach(q => { counts[q.cat] = (counts[q.cat] || 0) + 1; });
-  document.getElementById('level-tabs').insertAdjacentHTML('beforeend', `
-    <div class="col-span-2 sm:col-span-4 mt-2 pt-3 border-t border-slate-800">
-      <p class="text-[11px] uppercase tracking-wider text-indigo-300 font-semibold mb-2">🎯 Practice Arcade • 100 Questions</p>
-      <div class="grid grid-cols-2 sm:grid-cols-5 gap-2">
-        ${PQ_CATS.map(c => {
-          const active = practiceActive && pqCat === c;
-          return `<button onclick="startPractice('${c}')" class="px-2 py-2.5 rounded-xl text-xs font-medium border transition ${
-            active ? 'bg-indigo-500/25 border-indigo-400 text-indigo-200'
-                   : 'bg-indigo-500/10 border-indigo-500/30 text-indigo-300 hover:bg-indigo-500/20'}">
-            <span class="block text-base leading-none mb-1">${PQ_ICONS[c]}</span>${c}
-            <span class="block text-[10px] text-slate-400 mt-0.5">${counts[c] || 0} questions</span></button>`;
-        }).join('')}
-      </div>
-    </div>`);
-};
-renderTabs();
+// ---------- Analytics ----------
+function pct(right, total) { return total === 0 ? 0 : Math.round((right / total) * 100); }
+
+function updateAnalytics() {
+  document.getElementById('stat-mastered').textContent = `${mastered.size} / ${LEVELS.length}`;
+  document.getElementById('stat-xp').textContent = xp;
+  document.getElementById('stat-streak').textContent = bestStreak;
+  const d = pct(stats.diagRight, stats.diagTotal);
+  const e = pct(stats.expRight, stats.expTotal);
+  const t = pct(stats.transRight, stats.transTotal);
+  document.getElementById('pct-diagnosis').textContent = `${d}%`;
+  document.getElementById('bar-diagnosis').style.width = `${d}%`;
+  document.getElementById('pct-explanation').textContent = `${e}%`;
+  document.getElementById('bar-explanation').style.width = `${e}%`;
+  document.getElementById('pct-transfer').textContent = `${t}%`;
+  document.getElementById('bar-transfer').style.width = `${t}%`;
+  document.getElementById('analytics-list').innerHTML = LEVELS.map((lvl, i) => `
+    <div class="p-3 rounded-xl border flex items-center justify-between text-xs ${mastered.has(i) ? 'bg-emerald-500/10 border-emerald-500/30 text-emerald-200' : 'bg-slate-950 border-slate-800 text-slate-500'}">
+      <div><span class="font-semibold">${lvl.short}</span>: ${lvl.misconception}</div>
+      <span>${mastered.has(i) ? '✓ Lesson done' : 'Pending'}</span>
+    </div>`).join('');
+}
+
+function resetAll() {
+  mastered.clear();
+  LEVELS = [...BUILTIN_LEVELS];
+  pq = null;
+  xp = 0; streak = 0; bestStreak = 0;
+  Object.keys(stats).forEach(k => stats[k] = 0);
+  updateHeaderBadges();
+  switchView('play');
+  loadLevel(0);
+}
+
+// ---------- Boot ----------
+if (location.hash.startsWith('#custom=')) {
+  try {
+    const parsed = JSON.parse(decodeURIComponent(escape(atob(location.hash.slice(8)))));
+    addCustomLevelToGame(parsed);
+    loadLevel(LEVELS.length - 1);
+  } catch (e) {
+    loadLevel(0);
+  }
+} else {
+  loadLevel(0);
+}
