@@ -738,3 +738,301 @@ if (location.hash.startsWith('#custom=')) {
 } else {
   loadLevel(0);
 }
+
+// ================= PRACTICE ARCADE (100 QUESTIONS) =================
+function gcd(a, b) { return b === 0 ? a : gcd(b, a % b); }
+function lcm(a, b) { return (a * b) / gcd(a, b); }
+function fmtNum(n) { return parseFloat(Number(n).toFixed(2)).toString(); }
+function fracStr(n, d) { const g = gcd(n, d); return `${n / g}/${d / g}`; }
+
+function buildQuestionBank() {
+  const bank = [];
+  const add = (cat, prompt, steps, mono, right, wrongs, fix) =>
+    bank.push({ cat, prompt, steps, mono, bug: 1, right, wrongs, fix });
+
+  // --- Fractions (20) ---
+  [[1,3,1,4],[1,2,1,5],[2,3,1,4],[1,2,1,3],[3,4,1,6],[1,5,1,2],[2,5,1,3],[1,4,1,6],[3,5,1,2],[2,7,1,3]].forEach(([a,b,c,d]) => {
+    const num = a * d + c * b, den = b * d;
+    add('Fractions', `A student solved ${a}/${b} + ${c}/${d}. Which step is the first wrong one?`,
+      [`Problem: ${a}/${b} + ${c}/${d}`, `Add tops and bottoms: (${a} + ${c}) / (${b} + ${d})`, `Answer: ${a + c}/${b + d}`], false,
+      'Fractions can only be added when the pieces are the same size, so you need a common denominator first and then add the numerators.',
+      ['You should multiply the numerators instead of adding them.', 'The denominators should be subtracted, not added.'],
+      `Use a common denominator of ${den}: ${a * d}/${den} + ${c * b}/${den} = ${num}/${den}${fracStr(num, den) !== `${num}/${den}` ? ' = ' + fracStr(num, den) : ''}.`);
+  });
+  [[2,3],[3,5],[4,7],[5,8],[2,9],[3,4],[4,5],[6,10],[5,6],[3,8]].forEach(([a,b]) => {
+    add('Fractions', `A student compares 1/${a} and 1/${b}. Which step is the first wrong one?`,
+      [`Compare 1/${a} and 1/${b}`, `${b} is bigger than ${a}, so 1/${b} is bigger`, `Answer: 1/${b} > 1/${a}`], false,
+      'A bigger denominator means the whole is cut into more pieces, so each piece is smaller.',
+      ['The fraction with the larger numerator is always smaller.', 'When the numerators match, the two fractions are equal.'],
+      `1/${a} is bigger than 1/${b} because ${a} pieces are larger than ${b} pieces.`);
+  });
+
+  // --- Algebra (20) ---
+  [[2,5],[3,4],[4,3],[5,2],[3,7],[6,2],[2,9],[4,6],[7,3],[5,5]].forEach(([a,b]) => {
+    add('Algebra', `A student simplifies ${a}(x + ${b}). Which step is the first wrong one?`,
+      [`Expression: ${a}(x + ${b})`, `Multiply ${a} by x only: ${a}x + ${b}`, `Plug in x = 1 → ${a}(1) + ${b} = ${a + b}`], false,
+      'The number outside must multiply every term inside the parentheses, not just the first one.',
+      ['The number outside only multiplies the last term.', 'Parentheses mean you add the numbers instead of multiplying.'],
+      `${a}(x + ${b}) = ${a}x + ${a * b}.`);
+  });
+  [[5,3],[8,2],[10,4],[7,1],[9,6]].forEach(([k,b]) => {
+    add('Algebra', `A student simplifies ${k} - (x + ${b}). Which step is the first wrong one?`,
+      [`Expression: ${k} - (x + ${b})`, `Remove parentheses: ${k} - x + ${b}`, `Answer: ${k + b} - x`], false,
+      'A minus sign in front of parentheses flips the sign of every term inside.',
+      ['Minus signs only affect the first term inside the parentheses.', 'Minus signs disappear once the parentheses are removed.'],
+      `${k} - (x + ${b}) = ${k} - x - ${b} = ${k - b} - x.`);
+  });
+  [2,3,4,5,6].forEach(b => {
+    add('Algebra', `A student expands (x + ${b})². Which step is the first wrong one?`,
+      [`Expression: (x + ${b})²`, `Square each term: x² + ${b * b}`, `Plug in x = 1 → 1 + ${b * b} = ${1 + b * b}`], false,
+      `(x + ${b})² means (x + ${b})(x + ${b}), which also creates a middle term 2·${b}·x.`,
+      ['Squaring a sum is the same as squaring only the second term.', 'You square a sum by doubling each term.'],
+      `(x + ${b})² = x² + ${2 * b}x + ${b * b}. At x = 1 that is ${(1 + b) ** 2}, not ${1 + b * b}.`);
+  });
+
+  // --- Coding (20) ---
+  [[4,8,15],[2,4,6,8],[5,10,15],[1,2,3,4,5],[7,3,9]].forEach(arr => {
+    const sum = arr.reduce((p, c) => p + c, 0);
+    add('Coding', `A student sums nums = [${arr.join(', ')}]. Which line has the bug?`,
+      ['let total = 0;', 'for (let i = 1; i < nums.length; i++)', `  total += nums[i]; // gives ${sum - arr[0]}, expected ${sum}`], true,
+      'Arrays start at index 0, so starting the loop at i = 1 skips the first element.',
+      ['Loops must always start at 1 in JavaScript.', 'nums.length counts one element too few.'],
+      'Start at i = 0 so index 0 is included.');
+  });
+  [[3,6,9],[2,5,8],[10,20],[1,4,7,9],[6,6,6]].forEach(arr => {
+    add('Coding', `A student sums nums = [${arr.join(', ')}] and gets NaN. Which line has the bug?`,
+      ['let total = 0;', 'for (let i = 0; i <= nums.length; i++)', '  total += nums[i]; // last pass adds undefined → NaN'], true,
+      'Valid indexes run from 0 to length − 1, so i <= length reads one position past the end (undefined).',
+      ['The loop never runs because the condition is false.', '<= is not allowed inside a for loop.'],
+      'Use i < nums.length so the loop stops at the last valid index.');
+  });
+  [['level',3,5,'Boss!'],['coins',2,10,'Shop open'],['score',40,100,'Winner'],['lives',1,3,'Bonus round'],['stage',2,9,'Final stage']].forEach(([v,a,b,msg]) => {
+    add('Coding', `A student wants to print "${msg}" only when ${v} is ${b}, but it prints every time. Which line has the bug?`,
+      [`let ${v} = ${a};`, `if (${v} = ${b}) {`, `  console.log("${msg}"); // prints even though ${v} started as ${a}`], true,
+      'A single = assigns a value (making the condition truthy); use === to compare.',
+      ['= and === behave identically inside an if statement.', 'The if statement needs a second set of curly braces to compare values.'],
+      `Write if (${v} === ${b}) to compare instead of assign.`);
+  });
+  [[10,20,30],[5,15,10],[3,6,9],[4,8,12],[7,8,9]].forEach(arr => {
+    const sum = arr.reduce((p, c) => p + c, 0);
+    add('Coding', `A student averages nums = [${arr.join(', ')}] but the answer looks too big. Which line has the bug?`,
+      ['let sum = nums.reduce((a, b) => a + b, 0);', 'let avg = sum / (nums.length - 1);', `// gives ${sum / (arr.length - 1)}, expected ${sum / arr.length}`], true,
+      'An average divides by the number of items (length), not length − 1.',
+      ['Averages divide by the largest value in the list.', 'The sum should always be divided by 2.'],
+      `Use sum / nums.length = ${sum / arr.length}.`);
+  });
+
+  // --- Percentages (20) ---
+  [10,20,25,30,40,50,60,70,75,80].forEach(p => {
+    const up = 100 + p, fin = (up * (100 - p)) / 100;
+    add('Percentages', `A $100 item rises ${p}%, then falls ${p}%. Which step is the first wrong one?`,
+      [`Rises ${p}%: $100 → $${up}`, `Then falls ${p}%, so +${p}% and -${p}% cancel: back to $100`, 'Final price: $100'], false,
+      'The second percentage applies to the new, larger amount, so the two changes do not cancel.',
+      ['Percent changes always cancel when they use the same number.', 'The decrease should be calculated on the original $100.'],
+      `${p}% of $${up} = $${fmtNum((up * p) / 100)}, so the final price is $${fmtNum(fin)}.`);
+  });
+  [[20,30],[10,40],[30,30],[25,25],[40,20],[10,10],[50,20],[15,35],[20,20],[30,10]].forEach(([d1,d2]) => {
+    const fin = ((100 - d1) * (100 - d2)) / 100;
+    add('Percentages', `A $100 item gets ${d1}% off, then another ${d2}% off. Which step is the first wrong one?`,
+      [`Take ${d1}% off, then ${d2}% off`, `Add the discounts: ${d1}% + ${d2}% = ${d1 + d2}% off`, `Final price: $${100 - d1 - d2}`], false,
+      'The second discount applies to the already-reduced price, so percentages cannot simply be added.',
+      ['Discounts should be multiplied together as whole numbers.', 'Only the larger discount ever applies.'],
+      `$100 × ${(100 - d1) / 100} × ${(100 - d2) / 100} = $${fmtNum(fin)}.`);
+  });
+
+  // --- Everyday Logic (20) ---
+  [[60,40],[30,60],[20,30],[10,15],[60,90]].forEach(([v1,v2]) => {
+    const d = lcm(v1, v2), t = d / v1 + d / v2, avg = (2 * d) / t;
+    add('Everyday Logic', `A trip goes ${d} km at ${v1} km/h and returns ${d} km at ${v2} km/h. Which step is the first wrong one?`,
+      [`Out: ${v1} km/h. Back: ${v2} km/h`, `Average speed = (${v1} + ${v2}) / 2 = ${fmtNum((v1 + v2) / 2)} km/h`, `Answer: ${fmtNum((v1 + v2) / 2)} km/h`], false,
+      'Average speed is total distance divided by total time; the slower leg takes more time, so it counts for more.',
+      ['Averaging only works when you add the two speeds instead.', 'The average of the speeds is right; the distance should be halved.'],
+      `Total distance ${2 * d} km ÷ total time ${fmtNum(t)} h = ${fmtNum(avg)} km/h.`);
+  });
+  [2,3,4,5,6].forEach(s => {
+    add('Everyday Logic', `A ${s} m by ${s} m room. A student converts its area to cm² (1 m = 100 cm). Which step is the first wrong one?`,
+      [`Area = ${s} × ${s} = ${s * s} m²`, `Convert: ${s * s} m² × 100 = ${s * s * 100} cm²`, `Answer: ${s * s * 100} cm²`], false,
+      'Area units scale by the square: 1 m² = 100 cm × 100 cm = 10,000 cm².',
+      ['Area scales the same way as length, so × 100 is enough.', 'You should divide by 100 when converting metres to centimetres.'],
+      `${s * s} m² × 10,000 = ${(s * s * 10000).toLocaleString('en-US')} cm².`);
+  });
+  [
+    ['a six in 2 rolls of a die', '1/6 + 1/6 = 1/3', '1 − (5/6)² = 11/36'],
+    ['a six in 3 rolls of a die', '1/6 + 1/6 + 1/6 = 1/2', '1 − (5/6)³ = 91/216'],
+    ['a head in 2 coin flips', '1/2 + 1/2 = 1 (certain!)', '1 − (1/2)² = 3/4'],
+    ['a head in 3 coin flips', '1/2 + 1/2 + 1/2 = 3/2', '1 − (1/2)³ = 7/8 (and a probability can never exceed 1)'],
+    ['a six in 4 rolls of a die', '4 × 1/6 = 2/3', '1 − (5/6)⁴ = 671/1296']
+  ].forEach(([event, wrong, fix]) => {
+    add('Everyday Logic', `A student finds the chance of getting ${event}. Which step is the first wrong one?`,
+      [`Find P(at least one of: ${event})`, `Add the chance of each try: ${wrong}`, `Answer: ${wrong.split('= ').pop()}`], false,
+      'The tries can overlap, so adding double-counts; use 1 − P(none) instead.',
+      ['You should multiply the chances of each try instead of adding.', 'Each extra try halves the probability.'],
+      fix + '.');
+  });
+  [[2,3,4],[5,2,6],[1,4,5],[3,3,3],[10,2,3]].forEach(([a,b,c]) => {
+    add('Everyday Logic', `A student evaluates ${a} + ${b} × ${c}. Which step is the first wrong one?`,
+      [`Evaluate ${a} + ${b} × ${c}`, `Work left to right: (${a} + ${b}) × ${c}`, `Answer: ${(a + b) * c}`], false,
+      'Multiplication comes before addition, so compute the product first.',
+      ['Expressions must always be evaluated strictly left to right.', 'Addition comes before multiplication.'],
+      `${b} × ${c} = ${b * c}, then ${a} + ${b * c} = ${a + b * c}.`);
+  });
+  return bank;
+}
+
+let pq = null;
+let practiceActive = false;
+
+function ensurePracticeContainer() {
+  if (!document.getElementById('practice-flow')) {
+    const d = document.createElement('div');
+    d.id = 'practice-flow';
+    d.className = 'hidden';
+    document.getElementById('view-play').appendChild(d);
+  }
+}
+
+function startPractice() {
+  ensurePracticeContainer();
+  practiceActive = true;
+  currentLevel = -1;
+  ['stage-1', 'stage-2', 'stage-3', 'stage-done', 'predict-flow'].forEach(id => {
+    const e = document.getElementById(id);
+    if (e) e.classList.add('hidden');
+  });
+  document.getElementById('practice-flow').classList.remove('hidden');
+  pq = { bank: shuffle(buildQuestionBank()), i: 0, results: [] };
+  pqResetQuestion();
+  renderTabs();
+  renderPractice();
+}
+
+function pqResetQuestion() {
+  Object.assign(pq, { phase: 1, m1: false, m2: false, c1: false, c2: false, msg: '', msgCls: '', opts: [] });
+}
+
+function renderPractice() {
+  const el = document.getElementById('practice-flow');
+  const total = pq.bank.length;
+
+  if (pq.i >= total) {
+    const okCount = pq.results.filter(r => r.ok).length;
+    const cats = {};
+    pq.results.forEach(r => { cats[r.cat] = cats[r.cat] || { ok: 0, n: 0 }; cats[r.cat].n++; if (r.ok) cats[r.cat].ok++; });
+    document.getElementById('progress-bar').style.width = '100%';
+    document.getElementById('stage-label').textContent = 'Practice complete';
+    el.innerHTML = `
+      <div class="text-center mb-4"><div class="text-4xl mb-1">🏁</div>
+        <h2 class="text-xl font-bold text-white">Practice Arcade Complete</h2>
+        <p class="text-sm text-slate-300 mt-1">First-try accuracy: <span class="text-emerald-300 font-semibold">${okCount} / ${total}</span></p></div>
+      <div class="space-y-2 mb-5 text-sm">${Object.keys(cats).map(c => `
+        <div class="p-3 rounded-xl bg-slate-950 border border-slate-800 flex justify-between"><span class="text-slate-300">${esc(c)}</span><span class="text-white font-semibold">${cats[c].ok} / ${cats[c].n}</span></div>`).join('')}</div>
+      <div class="flex justify-center gap-3">
+        <button onclick="startPractice()" class="px-5 py-2.5 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-semibold text-sm">Play Again</button>
+        <button onclick="switchView('analytics')" class="px-5 py-2.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-white text-sm">View Analytics</button>
+      </div>`;
+    return;
+  }
+
+  const q = pq.bank[pq.i];
+  document.getElementById('progress-bar').style.width = `${Math.round((pq.i / total) * 100)}%`;
+  document.getElementById('stage-label').textContent = `Question ${pq.i + 1} of ${total}`;
+  document.getElementById('level-topic').textContent = `Practice Arcade • ${q.cat}`;
+  const okSoFar = pq.results.filter(r => r.ok).length;
+
+  let body = `<div class="flex items-center justify-between mb-3 text-xs">
+      <span class="px-2.5 py-1 rounded-full bg-sky-500/15 border border-sky-500/30 text-sky-300 font-semibold">${esc(q.cat)}</span>
+      <span class="text-slate-400">First-try correct: ${okSoFar} / ${pq.results.length}</span></div>
+    <p class="text-slate-200 text-sm md:text-base mb-4">${esc(q.prompt)}</p>`;
+
+  if (pq.phase === 1) {
+    body += `<div class="space-y-2.5 mb-3">${q.steps.map((s, i) => `
+      <button onclick="pqStep(${i})" class="w-full text-left p-3.5 rounded-xl bg-slate-800/70 hover:bg-slate-800 border border-slate-700 transition">
+        <span class="text-xs text-slate-400 block">${q.mono ? 'Line' : 'Step'} ${i + 1}</span>
+        <span class="${q.mono ? 'font-mono' : ''} text-sm md:text-base text-white">${esc(s)}</span></button>`).join('')}</div>`;
+  } else {
+    body += `<div class="space-y-1.5 mb-4 opacity-90">${q.steps.map((s, i) => `
+      <div class="px-3 py-2 rounded-lg text-xs border ${i === q.bug ? 'bg-rose-500/15 border-rose-500/40 text-rose-200' : 'bg-slate-900 border-slate-800 text-slate-400'} ${q.mono ? 'font-mono' : ''}">${esc(s)}</div>`).join('')}</div>`;
+    if (pq.phase === 2) {
+      body += `<p class="text-sm text-slate-200 font-medium mb-2">Why is that step wrong?</p>
+        <div class="space-y-2.5 mb-3">${pq.opts.map((o, k) => `
+          <button onclick="pqPick(${k})" class="w-full text-left p-3.5 rounded-xl bg-slate-800/70 hover:bg-slate-800 border border-slate-700 transition text-sm">${esc(o.text)}</button>`).join('')}</div>`;
+    } else {
+      body += `<div class="p-4 rounded-xl bg-emerald-500/10 border border-emerald-500/30 text-sm text-slate-200 mb-3">
+          <p class="font-semibold text-emerald-300 mb-1">Why: ${esc(q.right)}</p>
+          <p>Fix: ${esc(q.fix)}</p></div>`;
+    }
+  }
+  body += `<p class="text-sm min-h-[22px] ${pq.msgCls}">${esc(pq.msg)}</p>
+    <div class="flex justify-between items-center mt-3">
+      <button onclick="pqSkip()" class="text-xs text-slate-400 hover:text-slate-200 underline">Skip question</button>
+      ${pq.phase === 3 ? `<button onclick="pqNext()" class="px-5 py-2.5 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-semibold text-sm">${pq.i === total - 1 ? 'See Results →' : 'Next Question →'}</button>` : ''}
+    </div>`;
+  el.innerHTML = body;
+}
+
+function pqStep(i) {
+  const q = pq.bank[pq.i];
+  if (!pq.c1) { pq.c1 = true; stats.diagTotal++; }
+  if (i === q.bug) {
+    if (!pq.m1) stats.diagRight++;
+    addXP(10);
+    playTone('good');
+    pq.phase = 2;
+    pq.opts = shuffle([{ text: q.right, ok: true }, { text: q.wrongs[0], ok: false }, { text: q.wrongs[1], ok: false }]);
+    pq.msg = 'Found it! +10 XP. Now pick the best reason.';
+    pq.msgCls = 'text-emerald-400';
+  } else {
+    pq.m1 = true;
+    resetStreak();
+    playTone('bad');
+    pq.msg = i < q.bug ? 'That step just sets up the problem. Look at what happens next.' : 'That result is wrong, but the mistake started one step earlier.';
+    pq.msgCls = 'text-amber-400';
+  }
+  renderPractice();
+}
+
+function pqPick(k) {
+  const q = pq.bank[pq.i];
+  if (!pq.c2) { pq.c2 = true; stats.expTotal++; }
+  if (pq.opts[k].ok) {
+    if (!pq.m2) stats.expRight++;
+    addXP(15);
+    playTone('good');
+    pq.phase = 3;
+    pq.msg = '+15 XP';
+    pq.msgCls = 'text-emerald-400';
+    pq.results.push({ cat: q.cat, ok: !pq.m1 && !pq.m2 });
+  } else {
+    pq.m2 = true;
+    resetStreak();
+    playTone('bad');
+    pq.opts.splice(k, 1);
+    pq.msg = 'Not quite. Think about what really goes wrong, then try again.';
+    pq.msgCls = 'text-amber-400';
+  }
+  renderPractice();
+}
+
+function pqNext() { pq.i++; pqResetQuestion(); renderPractice(); }
+function pqSkip() {
+  if (pq.phase !== 3) pq.results.push({ cat: pq.bank[pq.i].cat, ok: false });
+  pqNext();
+}
+
+// Wrap existing functions so Practice integrates with the rest of the app
+const _loadLevel = loadLevel;
+loadLevel = function (idx) {
+  practiceActive = false;
+  const p = document.getElementById('practice-flow');
+  if (p) p.classList.add('hidden');
+  _loadLevel(idx);
+};
+const _renderTabs = renderTabs;
+renderTabs = function () {
+  _renderTabs();
+  document.getElementById('level-tabs').insertAdjacentHTML('beforeend', `
+    <button onclick="startPractice()" class="col-span-2 sm:col-span-4 px-2.5 py-2.5 rounded-xl text-xs font-semibold border transition ${
+      practiceActive ? 'bg-indigo-500/25 border-indigo-400 text-indigo-200' : 'bg-indigo-500/10 border-indigo-500/40 text-indigo-300 hover:bg-indigo-500/20'}">
+      🎯 Practice Arcade • 100 Questions</button>`);
+};
+renderTabs();
